@@ -27,6 +27,16 @@ const TITLE: Record<HomeView, string> = {
   live: 'Live in OBS',
 };
 
+const TALLY: Record<HomeView, string> = {
+  error: 'Stopped',
+  busy: '',
+  stopped: 'Off',
+  setup: 'Setup',
+  pair: 'Standby',
+  'no-obs': 'Standby',
+  live: 'Live',
+};
+
 function detail(s: DesktopState, view: HomeView): string {
   switch (view) {
     case 'error':
@@ -38,15 +48,15 @@ function detail(s: DesktopState, view: HomeView): string {
     case 'pair':
       return 'Open the link in Safari, then tap Start. Keep the code private.';
     case 'no-obs':
-      return 'Waiting for OBS. Open it, or add the source below.';
+      return 'Waiting for OBS. Open it, or add the browser source below.';
     case 'live':
-      return videoText(s);
+      return cameraText(s);
     case 'busy':
       return '';
   }
 }
 
-function videoText({ cameraStatus: c }: DesktopState): string {
+function cameraText({ cameraStatus: c }: DesktopState): string {
   if (!c) return '';
   return `${c.facing === 'front' ? 'Front' : 'Back'} camera, ${orientationOf(c)}${c.mirror ? ', mirrored' : ''}`;
 }
@@ -59,6 +69,10 @@ const OBS_TEXT: Record<DesktopState['obs']['state'], string> = {
   'bad-password': 'OBS did not accept the password.',
 };
 
+function setDot(id: string, tone: 'ok' | 'wait' | 'live' | 'off'): void {
+  $(id).className = `dot ${tone}`;
+}
+
 function render(): void {
   const s = state;
   const view = homeView(s);
@@ -69,15 +83,22 @@ function render(): void {
   document.body.dataset.view = view;
   $('home').hidden = showSettings;
   $('settings').hidden = !showSettings;
-  settingsButton.textContent = showSettings ? 'Back' : 'Settings';
+  settingsButton.setAttribute('aria-pressed', String(showSettings));
+  settingsButton.setAttribute('aria-label', showSettings ? 'Back' : 'Settings');
+  $('tally-text').textContent = TALLY[view];
 
-  const on = { phone: s.cameraConnected, pc: s.running, obs: s.viewers > 0 };
-  for (const [name, value] of Object.entries(on)) $(`node-${name}`).classList.toggle('on', value);
-  $('wire-phone').classList.toggle('on', on.phone);
-  $('wire-obs').classList.toggle('on', on.obs);
-  const word = (value: boolean) => (value ? 'connected' : 'not connected');
-  $('links').setAttribute('aria-label', `Phone ${word(on.phone)}, OBS ${word(on.obs)}`);
+  // Monitor
+  $('pairing').hidden = !qrVisible;
+  if (s.qr) $<HTMLImageElement>('qr').src = s.qr;
+  $('frame').hidden = !paired || showQr;
+  $('no-signal').hidden = qrVisible || paired;
+  const c = s.cameraStatus;
+  $('frame').classList.toggle('portrait', !!c && orientationOf(c) === 'portrait');
+  $('frame-text').textContent = c ? `${c.facing === 'front' ? 'FRONT' : 'BACK'}${c.mirror ? ' · MIRROR' : ''}` : '';
+  $('frame-size').textContent = c && paired ? `${c.width}×${c.height}` : '';
+  $('monitor-label').textContent = view === 'live' ? '● LIVE' : paired ? 'STANDBY' : '';
 
+  // Panel
   $('title').textContent = TITLE[view];
   $('detail').textContent = detail(s, view);
   $('start').hidden = view !== 'stopped' && view !== 'error';
@@ -85,19 +106,21 @@ function render(): void {
   $('toggle-qr').hidden = !paired;
   $('toggle-qr').textContent = showQr ? 'Hide QR code' : 'Show QR code';
 
-  $('qr').hidden = !qrVisible;
-  if (s.qr) $<HTMLImageElement>('qr').src = s.qr;
-  $('frame').hidden = !paired || showQr;
-  $('frame').classList.toggle('portrait', !!s.cameraStatus && orientationOf(s.cameraStatus) === 'portrait');
-  $('frame-size').textContent = s.cameraStatus ? `${s.cameraStatus.width}×${s.cameraStatus.height}` : '';
-
   $('setup').hidden = view !== 'setup';
   $('mkcert-step').dataset.done = String(s.setup.mkcertInstalled);
   certificate.disabled = !s.setup.mkcertInstalled;
   $('trust').hidden = !qrVisible || !s.setup.rootCaReady;
+
+  const showStatus = s.running && view !== 'setup';
+  $('status-group').hidden = !showStatus;
+  setDot('phone-dot', s.cameraConnected ? 'ok' : 'wait');
+  $('phone-text').textContent = s.cameraConnected ? (c ? `${c.facing === 'front' ? 'Front' : 'Back'} camera` : 'Connected') : 'Not connected';
+  setDot('obs-dot', s.viewers > 0 ? (s.cameraConnected ? 'live' : 'ok') : 'wait');
+  $('obs-text').textContent = s.viewers > 0 ? 'Connected' : 'Not connected';
   $('obs-source').hidden = view === 'setup' || view === 'busy';
   $('obs-url').textContent = s.obsUrl;
 
+  // Settings
   $('server-state').textContent = s.running ? 'Running. Closing the window keeps it in the tray.' : 'Stopped.';
   power.textContent = s.running ? 'Stop' : 'Start';
   power.disabled = s.busy;

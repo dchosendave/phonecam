@@ -41,6 +41,9 @@ test('the desktop app runs the server and follows the phone', async ({ serverDir
       await window.locator('#qr').evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth)),
     ).toBeGreaterThan(0);
     await shot('pair');
+    await window.emulateMedia({ colorScheme: 'light' });
+    await shot('pair-light');
+    await window.emulateMedia({ colorScheme: 'dark' });
 
     await instrument(page);
     await page.goto(`http://localhost:${port}/camera#${TOKEN}`);
@@ -51,7 +54,8 @@ test('the desktop app runs the server and follows the phone', async ({ serverDir
     await view.goto(`http://127.0.0.1:${port}/view`);
     await expect(title).toHaveText('Live in OBS');
     await expect(window.locator('#detail')).toHaveText('Back camera, landscape');
-    await expect(window.locator('#frame')).toHaveText('1920×1080');
+    await expect(window.locator('#frame-size')).toHaveText('1920×1080');
+    await expect(window.locator('#tally')).toHaveText('Live');
     await shot('live');
     await window.getByRole('button', { name: 'Show QR code' }).click();
     await expect(window.locator('#qr')).toBeVisible();
@@ -64,9 +68,13 @@ test('the desktop app runs the server and follows the phone', async ({ serverDir
     await expect(window.locator('#obs-state')).toContainText('Looking for OBS');
     expect(readFileSync(path.join(data, 'certs/settings.json'), 'utf8')).not.toContain('my-obs-password');
     await shot('settings');
+    await window.emulateMedia({ colorScheme: 'light' });
+    await shot('settings-light');
+    await window.emulateMedia({ colorScheme: 'dark' });
 
     await window.getByRole('button', { name: 'Stop' }).click();
     await window.getByRole('button', { name: 'Back' }).click();
+    await expect(window.locator('#no-signal')).toBeVisible();
     await expect(title).toHaveText('PhoneCam is off');
     await expect(page.locator('#status')).not.toHaveText('Waiting for OBS');
     await window.getByRole('button', { name: 'Start' }).click();
@@ -80,6 +88,8 @@ test('the desktop app guides the first setup, and closing its window keeps it ru
     await expect(window.locator('#setup')).toBeVisible();
     await expect(window.locator('#qr')).toBeHidden();
     await window.screenshot({ path: info.outputPath('desktop-setup.png') });
+    await window.emulateMedia({ colorScheme: 'light' });
+    await window.screenshot({ path: info.outputPath('desktop-setup-light.png') });
 
     const visible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible());
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());

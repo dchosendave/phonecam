@@ -50,7 +50,7 @@ You need Node 24.2 or newer, OBS Studio, and the iPhone on the same network as t
 The desktop app runs the same server in a normal window, so you don't need a terminal. It shows the QR code until the phone connects, then whether you are live. The server, network address, OBS password and certificate are under **Settings**. It keeps running in the tray when you close its window.
 
 - Run it from this folder with `npm run desktop`. It shares the certificate and pairing token with `npm start`.
-- Or build an installer with `npm run package`. The result is `release/PhoneCam-Setup-1.1.1.exe`. It isn't code-signed, so Windows SmartScreen warns about it.
+- Or build an installer with `npm run package`. The result is `release/PhoneCam-Setup-1.2.0.exe`. It isn't code-signed, so Windows SmartScreen warns about it.
 
 The installed app keeps its own data in `%APPDATA%\PhoneCam`. The first time, click **Create certificate** and scan its new QR code. The iPhone doesn't need a new profile. If Windows Firewall asks about PhoneCam, allow **Private networks** only.
 
@@ -166,7 +166,7 @@ $env:HOST_IP = "192.168.1.20"; npm run certs; npm start
 - **The phone page has no web manifest or service worker.** The Home Screen keeps the exact link it was added from only when no manifest replaces it, and that link holds the pairing code. Serving the code in a manifest would give it to anyone on the network. Offline use makes no sense here.
 - **The viewer reloads itself after an update.** OBS keeps its page open for as long as it runs, so the server tells it which version it should be.
 - **A pairing code is remembered on the phone** once the server has accepted it, and forgotten when the server refuses it.
-- **Colors follow the OBS dark theme** on both the desktop app and the phone page. Red is used only for live and errors.
+- **The look is a studio instrument with an Apple-like finish.** The desktop app has a video monitor and grouped lists, and follows Windows light or dark mode. Its monitor and the phone page stay dark, like real monitors and the iPhone Camera app. Blue is for controls, and red only means live.
 - **Electron rather than Tauri**, because the server is already Node and runs inside Electron unchanged.
 - **The desktop app encrypts the OBS password** with Windows' own protection for your user account.
 - **Node runs the TypeScript directly**, so only the browser code is bundled.

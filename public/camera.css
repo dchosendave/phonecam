@@ -1,11 +1,19 @@
-/* Colors follow the OBS dark theme, like desktop.css. */
+/*
+ * Dark in both modes, like the iPhone Camera app. Controls sit on a frosted bar over the preview.
+ * Blue is for controls. Red means live and nothing else, like desktop.css.
+ */
 :root {
   color-scheme: dark;
-  --bg: #1d1f26;
-  --panel: rgb(39 42 51 / 88%);
-  --text: #fefefe;
-  --primary: #284cb8;
-  --state: #b1b5c1;
+  --bg: #000;
+  --material: rgb(28 28 30 / 72%);
+  --fill: rgb(118 118 128 / 28%);
+  --selected: rgb(255 255 255 / 22%);
+  --text: #f2f2f5;
+  --secondary: #a1a1a8;
+  --accent: #3565dc;
+  --live: #ff453a;
+  --wait: #ffd60a;
+  --state: #8e8e93;
 }
 
 * {
@@ -23,7 +31,8 @@ body {
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font: 17px/1.4 -apple-system, system-ui, sans-serif;
+  font: 15px/1.35 -apple-system, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -35,18 +44,18 @@ body {
   flex-direction: column;
   justify-content: space-between;
   gap: 12px;
-  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
 }
 
 [data-state='live'] {
-  --state: #f0475b;
+  --state: var(--live);
 }
 
 [data-state='waiting'],
 [data-state='reconnecting'],
 [data-state='resume'] {
-  --state: #eac23a;
+  --state: var(--wait);
 }
 
 #preview {
@@ -65,14 +74,20 @@ body {
 header {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
 header span:not(:empty) {
-  padding: 6px 14px;
-  border-radius: 8px;
-  background: var(--panel);
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: var(--material);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
 }
 
 #status {
@@ -81,16 +96,20 @@ header span:not(:empty) {
 
 #status::before {
   content: '';
-  display: inline-block;
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   margin-right: 8px;
   border-radius: 50%;
   background: var(--state);
 }
 
+[data-state='live'] #status {
+  color: var(--live);
+}
+
 #delivered {
-  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+  font: 12px/1 ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
 main {
@@ -112,35 +131,46 @@ p:empty {
 
 main p,
 #notice {
-  padding: 8px 14px;
-  border-radius: 8px;
-  background: var(--panel);
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--material);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+#tip {
+  color: var(--secondary);
+  font-size: 13px;
 }
 
 button,
 select {
-  min-height: 52px;
+  min-height: 44px;
   border: 0;
-  border-radius: 8px;
-  background: var(--panel);
+  border-radius: 9px;
+  background: var(--fill);
   color: inherit;
   font: inherit;
+  font-weight: 500;
   touch-action: manipulation;
 }
 
 #action {
-  min-width: min(100%, 240px);
-  min-height: 76px;
+  min-width: min(100%, 220px);
+  min-height: 56px;
   padding: 0 32px;
-  background: var(--primary);
-  font-size: 22px;
+  border-radius: 28px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 19px;
   font-weight: 600;
 }
 
 [data-state='resume'] #action {
-  min-width: min(100%, 420px);
-  min-height: 120px;
-  font-size: 30px;
+  min-width: min(100%, 360px);
+  min-height: 96px;
+  border-radius: 48px;
+  font-size: 26px;
 }
 
 button:disabled,
@@ -149,8 +179,8 @@ select:disabled {
 }
 
 :focus-visible {
-  outline: 3px solid #9db4ff;
-  outline-offset: -3px;
+  outline: 2px solid #8eaaff;
+  outline-offset: 2px;
 }
 
 footer {
@@ -162,33 +192,41 @@ footer {
 #controls {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
   gap: 8px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--material);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
 }
 
+/* Segmented controls, like iOS. */
 .group {
   display: flex;
   flex: 1 1 auto;
   gap: 2px;
-  overflow: hidden;
-  border-radius: 8px;
+  padding: 2px;
+  border-radius: 11px;
+  background: var(--fill);
 }
 
 .group button {
   flex: 1 1 auto;
-  padding: 0 16px;
-  border-radius: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  background: transparent;
   white-space: nowrap;
 }
 
 .group [aria-pressed='true'] {
-  background: var(--primary);
+  background: var(--selected);
 }
 
 #lens {
-  flex: 1 1 180px;
+  flex: 1 1 160px;
   min-width: 0;
-  padding: 0 14px;
+  padding: 0 12px;
+  border-radius: 11px;
 }
 
 #pair {
@@ -200,11 +238,11 @@ footer {
 #pair input {
   flex: 1;
   min-width: 0;
-  min-height: 52px;
+  min-height: 44px;
   padding: 0 14px;
   border: 0;
-  border-radius: 8px;
-  background: var(--panel);
+  border-radius: 9px;
+  background: var(--fill);
   color: inherit;
   font: inherit;
 }

@@ -1,7 +1,18 @@
 /** The Electron main process. It runs the same server as the command line. */
 import os from 'node:os';
 import path from 'node:path';
-import { BrowserWindow, Menu, Tray, app, clipboard, ipcMain, nativeImage, safeStorage, shell } from 'electron';
+import {
+  BrowserWindow,
+  Menu,
+  Tray,
+  app,
+  clipboard,
+  ipcMain,
+  nativeImage,
+  nativeTheme,
+  safeStorage,
+  shell,
+} from 'electron';
 import QRCode from 'qrcode';
 import { startPhoneCam, type PhoneCam } from '../server/app.ts';
 import { loadCertificate } from '../server/certificate.ts';
@@ -167,6 +178,19 @@ const handlers: Handlers = {
 
 // --- window and tray ----------------------------------------------------------
 
+/** Matches the window's own background in desktop.css, so the title bar blends in. */
+function chrome() {
+  const dark = nativeTheme.shouldUseDarkColors;
+  const color = dark ? '#1c1d21' : '#f2f2f5';
+  return { color, symbolColor: dark ? '#f2f2f5' : '#1d1d1f', height: 40 };
+}
+
+nativeTheme.on('updated', () => {
+  if (!window || window.isDestroyed()) return;
+  window.setTitleBarOverlay(chrome());
+  window.setBackgroundColor(chrome().color);
+});
+
 function showWindow(): void {
   if (window) {
     if (window.isMinimized()) window.restore();
@@ -175,13 +199,13 @@ function showWindow(): void {
     return;
   }
   window = new BrowserWindow({
-    width: 780,
-    height: 620,
-    minWidth: 480,
+    width: 900,
+    height: 520,
+    minWidth: 520,
     minHeight: 480,
-    backgroundColor: '#1d1f26',
+    backgroundColor: chrome().color,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#272a33', symbolColor: '#fefefe', height: 44 },
+    titleBarOverlay: chrome(),
     icon: iconFile,
     title: 'PhoneCam',
     autoHideMenuBar: true,

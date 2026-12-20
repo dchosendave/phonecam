@@ -6,126 +6,153 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'"
     />
+    <meta name="color-scheme" content="light dark" />
     <title>PhoneCam</title>
     <link rel="stylesheet" href="desktop.css" />
     <script type="module" src="../out/desktop/window.js"></script>
   </head>
   <body data-view="busy">
-    <header>
-      <h1>PhoneCam</h1>
-      <button id="toggle-settings" type="button">Settings</button>
+    <!-- Also the window's title bar. Windows draws its own buttons to the right. -->
+    <header class="titlebar">
+      <span class="brand">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="1" width="8" height="14" rx="2" /><circle cx="8" cy="6" r="2" /></svg>
+        PhoneCam
+      </span>
+      <span id="tally" class="tally"><span class="dot"></span><span id="tally-text"></span></span>
+      <button id="toggle-settings" type="button" class="ghost icon" aria-label="Settings" aria-pressed="false">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="2.25" />
+          <path d="M8 1.5v1.8M8 12.7v1.8M14.5 8h-1.8M3.3 8H1.5M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3M12.6 12.6l-1.3-1.3M4.7 4.7 3.4 3.4" />
+        </svg>
+      </button>
     </header>
 
     <main id="home">
-      <div id="links" role="img" aria-label="Connection">
-        <span class="node" id="node-phone">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" /></svg>
-          Phone
-        </span>
-        <span class="wire" id="wire-phone"></span>
-        <span class="node" id="node-pc">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2" /><path d="M8 21h8M12 17v4" /></svg>
-          This PC
-        </span>
-        <span class="wire" id="wire-obs"></span>
-        <span class="node" id="node-obs">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4" /></svg>
-          OBS
-        </span>
-      </div>
-
-      <section id="hero">
-        <img id="qr" alt="QR code that opens the camera page on your phone" />
-        <div id="frame" aria-hidden="true"><span id="frame-size"></span></div>
-        <div class="text">
-          <h2 id="title" role="status">Starting</h2>
-          <p id="detail"></p>
-          <div class="actions">
-            <button id="start" type="button" class="primary">Start</button>
-            <button id="copy-link" type="button" data-copy="camera">Copy link</button>
-            <button id="toggle-qr" type="button"></button>
-          </div>
-        </div>
+      <!-- A video monitor: dark in both modes, like the real thing. -->
+      <section id="monitor" aria-label="Camera">
+        <span class="corner top-left" id="monitor-label"></span>
+        <span class="corner top-right" id="frame-size"></span>
+        <figure id="pairing">
+          <img id="qr" alt="QR code that opens the camera page on your phone" />
+          <figcaption>Scan with the iPhone camera</figcaption>
+        </figure>
+        <div id="frame"><span id="frame-text"></span></div>
+        <p id="no-signal">No signal</p>
       </section>
 
-      <ol id="setup">
-        <li id="mkcert-step">
-          <span>Install mkcert. Run this in a terminal, then come back here.</span>
-          <div class="line">
-            <code id="winget"></code>
-            <button type="button" data-copy="winget">Copy</button>
-          </div>
-        </li>
-        <li>
-          <span>Create the certificate. Windows may ask you to confirm.</span>
-          <div class="line"><button id="certificate" type="button" class="primary">Create certificate</button></div>
-        </li>
-      </ol>
-
-      <details id="trust">
-        <summary>First time with this iPhone?</summary>
-        <ol>
-          <li>
-            Send the phone <strong>rootCA.pem</strong>, for example by email. Never send rootCA-key.pem.
-            <div class="line"><button type="button" data-show-ca>Show rootCA.pem</button></div>
-          </li>
-          <li>Open it on the phone. Then go to Settings, General, VPN &amp; Device Management and install the profile.</li>
-          <li>Go to Settings, General, About, Certificate Trust Settings and turn on mkcert.</li>
-        </ol>
-      </details>
-
-      <section id="obs-source" class="row">
-        <div>
-          <h3>OBS source</h3>
-          <p>Add a Browser source with this URL, then choose Transform, Fit to screen.</p>
-          <code id="obs-url"></code>
+      <section id="panel">
+        <div class="heading">
+          <h1 id="title" role="status">Starting</h1>
+          <p id="detail"></p>
         </div>
-        <button type="button" data-copy="obs">Copy</button>
+
+        <div class="actions">
+          <button id="start" type="button" class="primary">Start</button>
+          <button id="copy-link" type="button" data-copy="camera">Copy link</button>
+          <button id="toggle-qr" type="button"></button>
+        </div>
+
+        <ol id="setup" class="steps">
+          <li id="mkcert-step">
+            <span>Install mkcert in a terminal, then come back here.</span>
+            <span class="line">
+              <code id="winget"></code>
+              <button type="button" class="small" data-copy="winget">Copy</button>
+            </span>
+          </li>
+          <li>
+            <span>Create the certificate. Windows may ask you to confirm.</span>
+            <span class="line"><button id="certificate" type="button" class="primary">Create certificate</button></span>
+          </li>
+        </ol>
+
+        <div class="group" id="status-group">
+          <div class="item">
+            <span>Phone</span>
+            <span class="value"><span class="dot" id="phone-dot"></span><span id="phone-text"></span></span>
+          </div>
+          <div class="item">
+            <span>OBS</span>
+            <span class="value"><span class="dot" id="obs-dot"></span><span id="obs-text"></span></span>
+          </div>
+        </div>
+
+        <div class="group" id="obs-source">
+          <div class="item stacked">
+            <span>OBS browser source</span>
+            <span class="line">
+              <code id="obs-url"></code>
+              <button type="button" class="small" data-copy="obs">Copy</button>
+            </span>
+          </div>
+        </div>
+
+        <details id="trust">
+          <summary>First time with this iPhone?</summary>
+          <ol class="steps">
+            <li>
+              <span>Send the phone <strong>rootCA.pem</strong>, for example by email. Never send rootCA-key.pem.</span>
+              <span class="line"><button type="button" class="small" data-show-ca>Show rootCA.pem</button></span>
+            </li>
+            <li>Open it on the phone. In Settings, go to General, VPN &amp; Device Management and install it.</li>
+            <li>In Settings, go to General, About, Certificate Trust Settings and turn on mkcert.</li>
+          </ol>
+        </details>
       </section>
     </main>
 
     <main id="settings" hidden>
-      <section class="row">
-        <div>
-          <h3>Server</h3>
-          <p id="server-state"></p>
-        </div>
-        <button id="power" type="button"></button>
-      </section>
+      <h1>Settings</h1>
 
-      <section class="row" id="address-row">
-        <div>
-          <h3><label for="address">This PC's address</label></h3>
-          <p>Change it only if the phone can't open the link.</p>
+      <h2 class="group-title">Server</h2>
+      <div class="group">
+        <div class="item">
+          <span>
+            <span id="server-name">PhoneCam server</span>
+            <small id="server-state"></small>
+          </span>
+          <button id="power" type="button" class="small"></button>
         </div>
-        <select id="address"></select>
-      </section>
+        <div class="item" id="address-row">
+          <span>
+            <label for="address">This PC's address</label>
+            <small>Change it only if the phone can't open the link.</small>
+          </span>
+          <select id="address"></select>
+        </div>
+      </div>
 
-      <section class="row">
-        <div>
-          <h3><label for="obs-enabled">Resize the OBS source when the phone turns</label></h3>
-          <p id="obs-state" role="status"></p>
+      <h2 class="group-title">OBS</h2>
+      <div class="group">
+        <div class="item">
+          <span>
+            <label for="obs-enabled">Resize the OBS source when the phone turns</label>
+            <small id="obs-state" role="status"></small>
+          </span>
+          <input id="obs-enabled" type="checkbox" role="switch" />
         </div>
-        <input id="obs-enabled" type="checkbox" role="switch" />
-      </section>
-      <form id="obs-form" class="row nested">
-        <div>
-          <h3><label for="obs-password">OBS password</label></h3>
-          <p>In OBS, open Tools, WebSocket Server Settings, then Show Connect Info.</p>
-        </div>
-        <div class="line">
-          <input id="obs-password" type="password" autocomplete="off" maxlength="256" />
-          <button type="submit">Save</button>
-        </div>
-      </form>
+        <form class="item" id="obs-form">
+          <span>
+            <label for="obs-password">OBS password</label>
+            <small>In OBS: Tools, WebSocket Server Settings, Show Connect Info.</small>
+          </span>
+          <span class="line">
+            <input id="obs-password" type="password" autocomplete="off" maxlength="256" />
+            <button type="submit" class="small">Save</button>
+          </span>
+        </form>
+      </div>
 
-      <section class="row">
-        <div>
-          <h3>iPhone certificate</h3>
-          <p>The file a new iPhone has to trust. Never share rootCA-key.pem, which sits next to it.</p>
+      <h2 class="group-title">iPhone</h2>
+      <div class="group">
+        <div class="item">
+          <span>
+            Certificate
+            <small>The file a new iPhone has to trust. Never share rootCA-key.pem next to it.</small>
+          </span>
+          <button id="settings-ca" type="button" class="small" data-show-ca>Show rootCA.pem</button>
         </div>
-        <button id="settings-ca" type="button" data-show-ca>Show rootCA.pem</button>
-      </section>
+      </div>
     </main>
   </body>
 </html>
