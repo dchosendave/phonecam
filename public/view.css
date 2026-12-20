@@ -1,0 +1,40 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+video {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  visibility: hidden;
+}
+
+video.contain {
+  object-fit: contain;
+}
+
+.live video {
+  visibility: visible;
+}
+
+#debug {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 70%);
+  color: #fff;
+  font: 16px/1.4 Consolas, ui-monospace, monospace;
+}
+
+#debug[hidden] {
+  display: none;
+}

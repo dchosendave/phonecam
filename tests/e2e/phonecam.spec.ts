@@ -1,0 +1,305 @@
+import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+import { WebSocket } from 'ws';
+import {
+  TOKEN,
+  TestServer,
+  expect,
+  expectStatus,
+  expectVideo,
+  openViewer,
+  pcCount,
+  startCamera,
+  test,
+} from './fixtures.ts';
+
+type Instrumented = { pcs: RTCPeerConnection[]; tracks: MediaStreamTrack[]; denyCamera: boolean };
+
+/** Ends the camera track the way iOS does when the phone locks. */
+function endTrack(deny: boolean): void {
+  const w = window as unknown as Instrumented;
+  w.denyCamera = deny;
+  const track = w.tracks.at(-1)!;
+  track.stop(); // does not fire "ended" by itself
+  track.dispatchEvent(new Event('ended'));
+}
+
+test.describe('video', () => {
+  test('the viewer receives moving video and recovers after a refresh', async ({ page, context, server }) => {
+    await startCamera(page, server);
+    await expectStatus(page, 'Waiting for OBS');
+    const view = await context.newPage();
+    await openViewer(view, server);
+    await expectVideo(view);
+    await expectStatus(page, 'Live');
+    await view.reload();
+    await expectVideo(view);
+    expect(await view.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+  });
+
+  test('two viewers work at once and a third is refused until a slot frees up', async ({ page, context, server }) => {
+    await startCamera(page, server);
+    const [a, b, c] = [await context.newPage(), await context.newPage(), await context.newPage()];
+    await openViewer(a, server);
+    await openViewer(b, server);
+    await Promise.all([expectVideo(a), expectVideo(b)]);
+    await openViewer(c, server, '?debug=1');
+    await expect(c.locator('#debug')).toContainText('two viewers are already connected');
+    await expect(c.locator('#video')).toBeHidden();
+    await Promise.all([expectVideo(a), expectVideo(b)]);
+    await b.close();
+    await expectVideo(c);
+  });
+
+  test('a second camera replaces the first, which stays down', async ({ page, context, server }) => {
+    await startCamera(page, server);
+    const view = await context.newPage();
+    await openViewer(view, server);
+    await expectVideo(view);
+    const second = await context.newPage();
+    await startCamera(second, server);
+    await expectStatus(page, 'Replaced');
+    await expectStatus(second, 'Live');
+    await expectVideo(view);
+    await page.waitForTimeout(6000); // longer than the largest backoff
+    await expectStatus(page, 'Replaced');
+    await expectStatus(second, 'Live');
+  });
+});
+
+test.describe('recovery', () => {
+  test('after a server restart', async ({ page, context, server }) => {
+    await startCamera(page, server);
+    const view = await context.newPage();
+    await openViewer(view, server);
+    await expectVideo(view);
+    await server.stop();
+    await page.waitForTimeout(1000);
+    await expectVideo(view); // video does not pass through the server
+    await server.start();
+    await page.waitForTimeout(6000); // both pages are back
+    await expectVideo(view);
+    expect(await pcCount(view)).toBe(1); // and the running video was left alone
+
+    // Signaling works again: a page that starts from nothing gets video.
+    await view.reload();
+    await expectVideo(view);
+  });
+
+  test('when the server and the video link drop together', async ({ page, context, server }) => {
+    await startCamera(page, server);
+    const view = await context.newPage();
+    await openViewer(view, server);
+    await expectVideo(view);
+    await server.stop();
+    // The link breaks as well, as when Wi-Fi drops.
+    await page.evaluate(() => {
+      const pc = (window as unknown as Instrumented).pcs.at(-1)!;
+      pc.close(); // does not fire an event by itself
+      pc.dispatchEvent(new Event('connectionstatechange'));
+    });
+    await expect(view.locator('#video')).toBeHidden();
+    await expectStatus(page, 'Reconnecting');
+    await server.start();
+    await expectVideo(view);
+    await expectStatus(page, 'Live');
+  });
+
+  test('when only the video link breaks', async ({ page, context, server }) => {
+    await startCamera(page, server);
+    const view = await context.newPage();
+    await openViewer(view, server);
+    await expectVideo(view);
+    await page.evaluate(() => (window as unknown as Instrumented).pcs.at(-1)!.close());
+    await expect(view.locator('#video')).toBeHidden(); // nothing, not a frozen frame
+    await expectVideo(view);
+  });
+
+  test('when the camera track ends', async ({ page, context, server }) => {
+    await startCamera(page, server);
+    const view = await context.newPage();
+    await openViewer(view, server);
+    await expectVideo(view);
+
+    await page.evaluate(endTrack, false);
+    await expectVideo(view);
+
+    await page.evaluate(endTrack, true);
+    await expectStatus(page, 'Paused');
+    await expect(view.locator('#video')).toBeHidden();
+    await page.evaluate(() => ((window as unknown as Instrumented).denyCamera = false));
+    await page.getByRole('button', { name: 'Resume' }).click();
+    await expectStatus(page, 'Live');
+    await expectVideo(view);
+    expect(await pcCount(view)).toBe(1); // the track was swapped in place
+  });
+});
+
+test('quality and lens change without reconnecting, and the overlay shows it', async ({ page, context, server }) => {
+  await startCamera(page, server);
+  const view = await context.newPage();
+  await openViewer(view, server, '?debug=1&fit=contain');
+  await expectVideo(view);
+  await expect(view.locator('#video')).toHaveCSS('object-fit', 'contain');
+  await expect(view.locator('#debug')).toContainText(/\d+×\d+ +\d+ fps\n[\d.]+ Mbps +\w+\nloss .*\nround trip \d+ ms/);
+
+  const bitrate = () =>
+    page.evaluate(
+      () => (window as unknown as Instrumented).pcs.at(-1)!.getSenders()[0]!.getParameters().encodings[0]!.maxBitrate,
+    );
+  await expect.poll(bitrate).toBe(8_000_000);
+  await expect(page.locator('#delivered')).toContainText('1920×1080');
+  await page.getByRole('button', { name: '720p 30' }).click();
+  await expect(page.locator('#delivered')).toContainText('1280×720');
+  await expect.poll(bitrate).toBe(4_000_000);
+
+  const lens = page.locator('#lens');
+  await expect(lens.locator('option')).toHaveCount(2);
+  const before = await lens.inputValue();
+  await lens.selectOption({ index: (await lens.locator('option').first().getAttribute('value')) === before ? 1 : 0 });
+  await expect(lens).toBeEnabled();
+  expect(await lens.inputValue()).not.toBe(before);
+  await expectVideo(view);
+  expect(await pcCount(view)).toBe(1);
+});
+
+test.describe('camera page', () => {
+  test('explains a wrong token, a missing token and a refused camera', async ({ page, server }) => {
+    await startCamera(page, server, 'wrong-token');
+    await expectStatus(page, 'Error');
+    await expect(page.locator('#message')).toContainText('not paired');
+
+    await page.goto('about:blank');
+    await page.goto(`${server.http}/camera`);
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.locator('#message')).toContainText('no pairing code');
+
+    await page.goto('about:blank');
+    await page.goto(`${server.http}/camera#${TOKEN}`);
+    await page.evaluate(() => ((window as unknown as Instrumented).denyCamera = true));
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.locator('#message')).toContainText('not allowed to use the camera');
+    await page.evaluate(() => ((window as unknown as Instrumented).denyCamera = false));
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expectStatus(page, 'Waiting for OBS');
+  });
+
+  test('works over HTTPS and fits a phone in both directions', async ({ browser, server }, info) => {
+    const context = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      permissions: ['camera'],
+      viewport: { width: 750, height: 342 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+    await page.goto(`${server.https}/camera#${TOKEN}`);
+    await page.getByRole('button', { name: 'Start' }).tap();
+    await expectStatus(page, 'Waiting for OBS');
+    for (const [name, viewport] of Object.entries({
+      landscape: { width: 750, height: 342 },
+      portrait: { width: 390, height: 664 },
+    })) {
+      await page.setViewportSize(viewport);
+      for (const el of await page.locator('#controls button, #controls select').all()) {
+        const box = (await el.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+        expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+      }
+      await page.screenshot({ path: info.outputPath(`${name}.png`) });
+    }
+    await context.close();
+  });
+});
+
+test.describe('server', () => {
+  /** Sends the path exactly as given. Browsers and fetch would tidy it up first. */
+  const status = (origin: string, path: string, method = 'GET') =>
+    new Promise<number>((resolve, reject) => {
+      const { hostname, port, protocol } = new URL(origin);
+      const send = protocol === 'https:' ? httpsRequest : httpRequest;
+      send({ hostname, port, path, method, rejectUnauthorized: false }, (res) => {
+        res.resume();
+        resolve(res.statusCode!);
+      })
+        .on('error', reject)
+        .end();
+    });
+
+  const handshake = (url: string, origin?: string, path = '/ws') =>
+    new Promise<number>((resolve, reject) => {
+      const ws = new WebSocket(`${url.replace('http', 'ws')}${path}`, { origin, rejectUnauthorized: false });
+      ws.on('open', () => {
+        ws.close();
+        resolve(101);
+      });
+      ws.on('unexpected-response', (req, res) => {
+        req.destroy();
+        resolve(res.statusCode!);
+      });
+      ws.on('error', reject);
+    });
+
+  test('the HTTPS listener serves the camera page but never the viewer', async ({ server }) => {
+    expect(await status(server.https, '/camera')).toBe(200);
+    for (const path of ['/view', '/view.js', '/view.css', '/view/', '/VIEW', '/camera/../view']) {
+      expect(await status(server.https, path), path).toBe(404);
+    }
+    const ws = new WebSocket(`${server.https.replace('http', 'ws')}/ws`, {
+      origin: server.https,
+      rejectUnauthorized: false,
+    });
+    const reply = new Promise((resolve) => ws.on('message', (data) => resolve(JSON.parse(data.toString()))));
+    ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', role: 'viewer', viewerId: 'viewer-aa', needsOffer: true })));
+    expect(await reply).toEqual({ type: 'rejected', reason: 'not-allowed' });
+  });
+
+  test('only known files are served', async ({ server }) => {
+    for (const path of [
+      '/',
+      '/../package.json',
+      '/..%2fpackage.json',
+      '/%2e%2e/.local/token',
+      '/..\\certs\\key.pem',
+      '/certs/key.pem',
+      '/key.pem',
+      '/camera.html',
+      '//view',
+    ]) {
+      expect(await status(server.http, path), path).toBe(404);
+    }
+    expect(await status(server.http, '/view', 'POST')).toBe(405);
+  });
+
+  test('WebSockets need a known Origin and the right path', async ({ server }) => {
+    for (const url of [server.http, server.https]) {
+      expect(await handshake(url, url)).toBe(101);
+      expect(await handshake(url, 'https://evil.example')).toBe(403);
+      expect(await handshake(url, `${url}.evil.example`)).toBe(403);
+      expect(await handshake(url)).toBe(403);
+      expect(await handshake(url, url, '/other')).toBe(404);
+    }
+    expect(await handshake(server.http, server.https)).toBe(403);
+  });
+
+  test('oversized messages close the connection', async ({ server }) => {
+    const ws = new WebSocket(`${server.http.replace('http', 'ws')}/ws`, { origin: server.http });
+    const closed = new Promise<number>((resolve) => ws.on('close', resolve));
+    ws.on('open', () => ws.send('x'.repeat(70_000)));
+    expect(await closed).toBe(1009);
+  });
+
+  test('outside dev mode the loopback listener has no camera page', async ({ serverDir }, info) => {
+    const server = new TestServer(serverDir, 20 + info.parallelIndex, false);
+    await server.start();
+    try {
+      expect(await status(server.http, '/view')).toBe(200);
+      expect(await status(server.http, '/camera')).toBe(404);
+      expect(await status(server.https, '/camera')).toBe(200);
+    } finally {
+      await server.stop();
+    }
+  });
+});
