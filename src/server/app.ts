@@ -1,6 +1,9 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import os from 'node:os';
+import path from 'node:path';
 import { orientationOf } from '../shared/messages.ts';
 import { loadCertificate } from './certificate.ts';
 import { loadToken, type Config } from './config.ts';
@@ -44,6 +47,17 @@ function listen(server: http.Server, port: number, host: string): Promise<void> 
   });
 }
 
+/** Changes whenever the viewer page does. Undefined if the pages are not built yet. */
+function viewerBuild(root: string): string | undefined {
+  try {
+    const hash = createHash('sha256');
+    for (const file of ['out/view.js', 'public/view.html', 'public/view.css']) hash.update(readFileSync(path.join(root, file)));
+    return hash.digest('hex').slice(0, 16);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Starts both listeners. Used by the command line and by the desktop app. */
 export async function startPhoneCam(config: Config, onChange: () => void = () => {}): Promise<PhoneCam> {
   const addresses = listLanAddresses(os.networkInterfaces());
@@ -56,10 +70,14 @@ export async function startPhoneCam(config: Config, onChange: () => void = () =>
     const status = hub.state.cameraStatus;
     obs?.setOrientation(status && orientationOf(status));
   };
-  const hub = new Hub(token, () => {
-    updateObs();
-    onChange();
-  });
+  const hub = new Hub(
+    token,
+    () => {
+      updateObs();
+      onChange();
+    },
+    viewerBuild(config.root),
+  );
 
   const running: { server: http.Server; disconnectAll(): void }[] = [];
   const stop = async () => {

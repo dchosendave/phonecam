@@ -12,8 +12,8 @@ The server only serves two pages and passes connection messages between them. Vi
 
 **Status**
 
-- Confirmed on a real iPhone with OBS: live video, lens switching and every reconnection case.
-- Verified with a fake camera or a fake OBS only: turning the phone, front camera, mirroring, resizing the OBS source, quality choices, the desktop app and the Home Screen app.
+- Confirmed on a real iPhone with OBS: live video, lens and front camera switching, quality choices, turning the phone, resizing the OBS source and every reconnection case.
+- Verified with a fake camera only: mirroring in OBS and the Home Screen app.
 - Not done yet: the 30 minute gaming session.
 
 ## First-time setup
@@ -50,7 +50,7 @@ You need Node 24.2 or newer, OBS Studio, and the iPhone on the same network as t
 The desktop app runs the same server in a normal window, so you don't need a terminal. It shows the QR code until the phone connects, then whether you are live. The server, network address, OBS password and certificate are under **Settings**. It keeps running in the tray when you close its window.
 
 - Run it from this folder with `npm run desktop`. It shares the certificate and pairing token with `npm start`.
-- Or build an installer with `npm run package`. The result is `release/PhoneCam-Setup-1.1.0.exe`. It isn't code-signed, so Windows SmartScreen warns about it.
+- Or build an installer with `npm run package`. The result is `release/PhoneCam-Setup-1.1.1.exe`. It isn't code-signed, so Windows SmartScreen warns about it.
 
 The installed app keeps its own data in `%APPDATA%\PhoneCam`. The first time, click **Create certificate** and scan its new QR code. The iPhone doesn't need a new profile. If Windows Firewall asks about PhoneCam, allow **Private networks** only.
 
@@ -138,6 +138,8 @@ $env:HOST_IP = "192.168.1.20"; npm run certs; npm start
 
 **The phone stays on "Waiting for OBS".** Check the URL of the OBS source, and that the source is active. If the page loads but video never connects, router isolation or a VPN is the usual cause.
 
+**A new feature works on the phone but not in OBS.** OBS may still show the page from before an update. Select the source and click **Refresh**. From 1.1.1 on, this happens by itself.
+
 **The picture stays sideways when the phone turns.** Turn off the iPhone's rotation lock.
 
 **OBS doesn't resize the source.** The desktop app says why under **Settings**. The source must use the viewer URL exactly as shown on the main screen, and OBS must be open with its WebSocket server on.
@@ -162,6 +164,7 @@ $env:HOST_IP = "192.168.1.20"; npm run certs; npm start
 - **Orientation, side and mirroring travel as one status message.** The server keeps the latest, so a refreshed OBS source gets it too.
 - **OBS is resized through its own WebSocket server** with a small client built on `ws`. It changes only width and height, and only on browser sources that show the viewer.
 - **The phone page has no web manifest or service worker.** The Home Screen keeps the exact link it was added from only when no manifest replaces it, and that link holds the pairing code. Serving the code in a manifest would give it to anyone on the network. Offline use makes no sense here.
+- **The viewer reloads itself after an update.** OBS keeps its page open for as long as it runs, so the server tells it which version it should be.
 - **A pairing code is remembered on the phone** once the server has accepted it, and forgotten when the server refuses it.
 - **Colors follow the OBS dark theme** on both the desktop app and the phone page. Red is used only for live and errors.
 - **Electron rather than Tauri**, because the server is already Node and runs inside Electron unchanged.

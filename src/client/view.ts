@@ -45,11 +45,15 @@ const viewerId = randomId();
 let peer: Peer | null = null;
 let lastRequestAt = Date.now();
 let refusal = '';
+let loadedBuild: string | undefined;
 
 const socket = new SignalSocket({
   hello: () => ({ type: 'hello', role: 'viewer', viewerId, needsOffer: !peer }),
-  onConnected: (connected) => {
+  onConnected: (connected, build) => {
     if (connected) {
+      // PhoneCam was updated while OBS stayed open. Load the new page.
+      if (loadedBuild && build && build !== loadedBuild) return location.reload();
+      loadedBuild = build;
       refusal = '';
       lastRequestAt = Date.now();
     }

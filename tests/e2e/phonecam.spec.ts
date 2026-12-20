@@ -105,6 +105,29 @@ test.describe('recovery', () => {
     await expectStatus(page, 'Live');
   });
 
+  test('when PhoneCam is updated while OBS stays open', async ({ page, context, server }) => {
+    await startCamera(page, server);
+    const view = await context.newPage();
+    let connections = 0;
+    await view.routeWebSocket('**/ws', (ws) => {
+      const build = ++connections === 1 ? 'old-version' : 'new-version';
+      ws.connectToServer().onMessage((text) => {
+        const message = JSON.parse(String(text));
+        ws.send(JSON.stringify(message.type === 'welcome' ? { ...message, build } : message));
+      });
+    });
+    await openViewer(view, server);
+    await expectVideo(view);
+    let reloads = 0;
+    view.on('load', () => reloads++);
+    await server.stop();
+    await server.start();
+    await expect.poll(() => reloads).toBe(1);
+    await expectVideo(view);
+    await view.waitForTimeout(2000);
+    expect(reloads).toBe(1); // no reload loop
+  });
+
   test('when only the video link breaks', async ({ page, context, server }) => {
     await startCamera(page, server);
     const view = await context.newPage();

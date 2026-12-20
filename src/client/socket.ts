@@ -9,7 +9,7 @@ interface Options {
   hello(): ClientMessage;
   onMessage(message: ServerMessage): void;
   /** True once the server has accepted the hello. */
-  onConnected(connected: boolean): void;
+  onConnected(connected: boolean, build?: string): void;
 }
 
 /** A signaling WebSocket that keeps itself connected until stop() is called. */
@@ -113,7 +113,7 @@ export class SignalSocket {
           if (this.#awaitingPong) this.#retry();
           else this.#ping();
         }, PING_MS);
-        this.#options.onConnected(true);
+        this.#options.onConnected(true, message.build);
         return;
       }
       if (message.type === 'rejected') {

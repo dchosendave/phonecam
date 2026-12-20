@@ -48,7 +48,8 @@ export type ClientMessage =
 export type RejectReason = 'bad-token' | 'viewers-full' | 'not-allowed' | 'bad-message';
 
 export type ServerMessage =
-  | { type: 'welcome' }
+  /** Viewers also get the version of their page, so one left open in OBS can notice an update. */
+  | { type: 'welcome'; build?: string }
   | { type: 'pong' }
   | { type: 'rejected'; reason: RejectReason }
   // to camera

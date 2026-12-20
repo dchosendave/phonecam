@@ -38,13 +38,15 @@ type Joined = { role: 'camera' } | { role: 'viewer'; viewerId: string } | null;
 export class Hub {
   #tokenDigest: Buffer;
   #onChange: (state: HubState) => void;
+  #viewerBuild: string | undefined;
   #camera: { conn: Connection; cameraId: string; status: CameraStatus | null } | null = null;
   /** `needsOffer` remembers a request made while no camera was there to hear it. */
   #viewers = new Map<string, { conn: Connection; needsOffer: boolean }>();
 
-  constructor(token: string, onChange: (state: HubState) => void = () => {}) {
+  constructor(token: string, onChange: (state: HubState) => void = () => {}, viewerBuild?: string) {
     this.#tokenDigest = digest(token);
     this.#onChange = onChange;
+    this.#viewerBuild = viewerBuild;
   }
 
   get state(): HubState {
@@ -134,7 +136,7 @@ export class Hub {
     const previous = this.#viewers.get(viewerId);
     this.#viewers.set(viewerId, { conn, needsOffer: needsOffer && !this.#camera });
     previous?.conn.close(CLOSE_REPLACED, 'reconnected');
-    conn.send({ type: 'welcome' });
+    conn.send(this.#viewerBuild ? { type: 'welcome', build: this.#viewerBuild } : { type: 'welcome' });
     if (this.#camera?.status) conn.send({ type: 'camera-status', status: this.#camera.status });
     this.#camera?.conn.send({ type: 'viewer-joined', viewerId, needsOffer });
   }
