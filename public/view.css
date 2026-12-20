@@ -19,6 +19,10 @@ video.contain {
   object-fit: contain;
 }
 
+video.mirror {
+  transform: scaleX(-1);
+}
+
 .live video {
   visibility: visible;
 }

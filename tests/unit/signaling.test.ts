@@ -147,6 +147,21 @@ describe('relaying', () => {
     expect(v.isClosed()).toBe(false);
   });
 
+  it('passes the camera status to current and later viewers, and forgets it with the camera', () => {
+    const status = { width: 1080, height: 1920, facing: 'front', mirror: true };
+    const c = camera();
+    const early = viewer('viewer-aa');
+    c.say({ type: 'camera-status', status });
+    expect(early.last()).toEqual({ type: 'camera-status', status });
+    expect(viewer('viewer-bb').last()).toEqual({ type: 'camera-status', status });
+    expect(hub.state).toEqual({ cameraConnected: true, cameraStatus: status, viewers: 2 });
+    c.leave();
+    expect(hub.state).toEqual({ cameraConnected: false, cameraStatus: null, viewers: 2 });
+    const bad = camera();
+    bad.say({ type: 'camera-status', status: { ...status, width: 1e9 } });
+    expect(bad.last()).toEqual({ type: 'rejected', reason: 'bad-message' });
+  });
+
   it('answers pings', () => {
     const c = camera();
     c.say({ type: 'ping' });

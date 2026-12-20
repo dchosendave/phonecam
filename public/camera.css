@@ -54,6 +54,10 @@ body {
   object-fit: contain;
 }
 
+#preview.mirror {
+  transform: scaleX(-1);
+}
+
 header {
   display: flex;
   flex-wrap: wrap;
@@ -161,7 +165,7 @@ footer {
 
 .group {
   display: flex;
-  flex: 1 1 320px;
+  flex: 1 1 300px;
   gap: 6px;
   max-width: 420px;
 }

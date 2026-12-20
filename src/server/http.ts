@@ -4,7 +4,6 @@ import path from 'node:path';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { MAX_MESSAGE_BYTES, WS_PATH } from '../shared/messages.ts';
-import { ROOT } from './config.ts';
 import type { Hub, Role } from './signaling.ts';
 
 const HELLO_TIMEOUT_MS = 5000;
@@ -12,14 +11,15 @@ const HEARTBEAT_MS = 5000;
 
 type Routes = ReadonlyMap<string, { file: string; type: string }>;
 
-const page = (name: string): [string, { file: string; type: string }][] => [
-  [`/${name}`, { file: path.join(ROOT, `public/${name}.html`), type: 'text/html; charset=utf-8' }],
-  [`/${name}.css`, { file: path.join(ROOT, `public/${name}.css`), type: 'text/css; charset=utf-8' }],
-  [`/${name}.js`, { file: path.join(ROOT, `dist/${name}.js`), type: 'text/javascript; charset=utf-8' }],
+const page = (root: string, name: string): [string, { file: string; type: string }][] => [
+  [`/${name}`, { file: path.join(root, `public/${name}.html`), type: 'text/html; charset=utf-8' }],
+  [`/${name}.css`, { file: path.join(root, `public/${name}.css`), type: 'text/css; charset=utf-8' }],
+  [`/${name}.js`, { file: path.join(root, `out/${name}.js`), type: 'text/javascript; charset=utf-8' }],
 ];
 
 /** Exact paths only. A request never becomes part of a file path, so it cannot traverse. */
-export const routesFor = (pages: readonly ('camera' | 'view')[]): Routes => new Map(pages.flatMap(page));
+export const routesFor = (root: string, pages: readonly ('camera' | 'view')[]): Routes =>
+  new Map(pages.flatMap((name) => page(root, name)));
 
 export function createRequestHandler(routes: Routes, origins: readonly string[]): RequestListener {
   const sockets = origins.map((o) => o.replace(/^http/, 'ws')).join(' ');
@@ -52,7 +52,7 @@ export function attachSignaling(
   server: Server,
   hub: Hub,
   options: { origins: readonly string[]; roles: ReadonlySet<Role> },
-): void {
+): { disconnectAll(): void } {
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES, perMessageDeflate: false });
   const alive = new WeakSet<WebSocket>();
 
@@ -102,4 +102,9 @@ export function attachSignaling(
     }
   }, HEARTBEAT_MS);
   server.on('close', () => clearInterval(heartbeat));
+  return {
+    disconnectAll: () => {
+      for (const ws of wss.clients) ws.terminate();
+    },
+  };
 }

@@ -14,6 +14,20 @@ export interface IceCandidateData {
   usernameFragment: string | null;
 }
 
+export type Facing = 'front' | 'back';
+
+/** What the camera is sending. Width and height already account for how the phone is held. */
+export interface CameraStatus {
+  width: number;
+  height: number;
+  facing: Facing;
+  mirror: boolean;
+}
+
+export type Orientation = 'landscape' | 'portrait';
+export const orientationOf = (size: { width: number; height: number }): Orientation =>
+  size.height > size.width ? 'portrait' : 'landscape';
+
 /**
  * `connId` names one RTCPeerConnection attempt. Answers and candidates echo it,
  * so anything left over from an earlier attempt can be ignored.
@@ -25,6 +39,7 @@ export type ClientMessage =
   // camera
   | { type: 'offer'; viewerId: string; connId: string; sdp: string }
   | { type: 'camera-candidate'; viewerId: string; connId: string; candidate: IceCandidateData }
+  | { type: 'camera-status'; status: CameraStatus }
   // viewer
   | { type: 'answer'; connId: string; sdp: string }
   | { type: 'viewer-candidate'; connId: string; candidate: IceCandidateData }
@@ -45,7 +60,8 @@ export type ServerMessage =
   | { type: 'viewer-candidate'; viewerId: string; connId: string; candidate: IceCandidateData }
   // to viewer
   | { type: 'offer'; connId: string; sdp: string }
-  | { type: 'camera-candidate'; connId: string; candidate: IceCandidateData };
+  | { type: 'camera-candidate'; connId: string; candidate: IceCandidateData }
+  | { type: 'camera-status'; status: CameraStatus };
 
 type Raw = Record<string, unknown>;
 
@@ -68,6 +84,15 @@ function parseCandidate(v: unknown): IceCandidateData | null {
     return null;
   }
   return { candidate, sdpMid, sdpMLineIndex: sdpMLineIndex as number | null, usernameFragment };
+}
+
+function parseStatus(v: unknown): CameraStatus | null {
+  if (!isRecord(v)) return null;
+  const { width, height, facing, mirror } = v;
+  const isSize = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) <= 8192;
+  if (!isSize(width) || !isSize(height) || typeof mirror !== 'boolean') return null;
+  if (facing !== 'front' && facing !== 'back') return null;
+  return { width, height, facing, mirror };
 }
 
 /** Validates an untrusted message. Returns a copy holding only known fields, or null. */
@@ -106,6 +131,10 @@ export function parseClientMessage(text: string): ClientMessage | null {
       const candidate = parseCandidate(m.candidate);
       if (!isId(viewerId) || !isId(connId) || !candidate) return null;
       return { type: 'camera-candidate', viewerId, connId, candidate };
+    }
+    case 'camera-status': {
+      const status = parseStatus(m.status);
+      return status && { type: 'camera-status', status };
     }
     case 'answer': {
       const { connId, sdp } = m;

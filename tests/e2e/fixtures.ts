@@ -103,8 +103,9 @@ export const test = base.extend<{ server: TestServer }, { serverDir: string }>({
 /** Records what the page opens, so tests can break it the way a phone would. */
 export async function instrument(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const w = window as unknown as { pcs: RTCPeerConnection[]; tracks: MediaStreamTrack[]; denyCamera: boolean };
+    const w = window as unknown as { pcs: RTCPeerConnection[]; tracks: MediaStreamTrack[]; denyCamera: boolean; asked: unknown[] };
     w.pcs = [];
+    w.asked = [];
     w.tracks = [];
     w.denyCamera = false;
     window.RTCPeerConnection = class extends RTCPeerConnection {
@@ -118,6 +119,7 @@ export async function instrument(page: Page): Promise<void> {
     const getUserMedia = media.getUserMedia.bind(media);
     media.getUserMedia = async (constraints) => {
       if (w.denyCamera) throw new DOMException('denied', 'NotAllowedError');
+      w.asked.push(constraints?.video);
       const stream = await getUserMedia(constraints);
       w.tracks.push(...stream.getVideoTracks());
       return stream;

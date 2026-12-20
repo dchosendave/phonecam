@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   MAX_VIEWERS,
   parseClientMessage,
+  type CameraStatus,
   type ClientMessage,
   type RejectReason,
   type ServerMessage,
@@ -25,17 +26,33 @@ export const CLOSE_REPLACED = 4002;
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
+export interface HubState {
+  cameraConnected: boolean;
+  cameraStatus: CameraStatus | null;
+  viewers: number;
+}
+
 type Joined = { role: 'camera' } | { role: 'viewer'; viewerId: string } | null;
 
 /** Pairs one camera with up to MAX_VIEWERS viewers and relays signaling between them. */
 export class Hub {
   #tokenDigest: Buffer;
-  #camera: { conn: Connection; cameraId: string } | null = null;
+  #onChange: (state: HubState) => void;
+  #camera: { conn: Connection; cameraId: string; status: CameraStatus | null } | null = null;
   /** `needsOffer` remembers a request made while no camera was there to hear it. */
   #viewers = new Map<string, { conn: Connection; needsOffer: boolean }>();
 
-  constructor(token: string) {
+  constructor(token: string, onChange: (state: HubState) => void = () => {}) {
     this.#tokenDigest = digest(token);
+    this.#onChange = onChange;
+  }
+
+  get state(): HubState {
+    return {
+      cameraConnected: this.#camera !== null,
+      cameraStatus: this.#camera?.status ?? null,
+      viewers: this.#viewers.size,
+    };
   }
 
   connect(conn: Connection, allowedRoles: ReadonlySet<Role>): Session {
@@ -72,6 +89,7 @@ export class Hub {
             this.#joinViewer(conn, msg.viewerId, msg.needsOffer);
             joined = { role: 'viewer', viewerId: msg.viewerId };
           }
+          this.#onChange(this.state);
           return;
         }
 
@@ -89,6 +107,7 @@ export class Hub {
           this.#viewers.delete(joined.viewerId);
           this.#camera?.conn.send({ type: 'viewer-left', viewerId: joined.viewerId });
         }
+        if (joined) this.#onChange(this.state);
       },
     };
   }
@@ -102,7 +121,7 @@ export class Hub {
       loser.close(CLOSE_REPLACED, 'replaced');
       if (loser === conn) return false;
     }
-    this.#camera = { conn, cameraId };
+    this.#camera = { conn, cameraId, status: null };
     conn.send({ type: 'welcome' });
     for (const [viewerId, viewer] of this.#viewers) {
       conn.send({ type: 'viewer-joined', viewerId, needsOffer: viewer.needsOffer });
@@ -116,13 +135,20 @@ export class Hub {
     this.#viewers.set(viewerId, { conn, needsOffer: needsOffer && !this.#camera });
     previous?.conn.close(CLOSE_REPLACED, 'reconnected');
     conn.send({ type: 'welcome' });
+    if (this.#camera?.status) conn.send({ type: 'camera-status', status: this.#camera.status });
     this.#camera?.conn.send({ type: 'viewer-joined', viewerId, needsOffer });
   }
 
   /** Both relays return false when the message type doesn't belong to the sender's role. */
   #fromCamera(conn: Connection, msg: ClientMessage): boolean {
-    if (msg.type !== 'offer' && msg.type !== 'camera-candidate') return false;
+    if (msg.type !== 'offer' && msg.type !== 'camera-candidate' && msg.type !== 'camera-status') return false;
     if (this.#camera?.conn !== conn) return true;
+    if (msg.type === 'camera-status') {
+      this.#camera.status = msg.status;
+      for (const viewer of this.#viewers.values()) viewer.conn.send(msg);
+      this.#onChange(this.state);
+      return true;
+    }
     const { viewerId, ...forward } = msg;
     this.#viewers.get(viewerId)?.conn.send(forward);
     return true;

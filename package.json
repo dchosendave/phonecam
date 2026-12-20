@@ -2,7 +2,7 @@
   "name": "phone-cam",
   "version": "1.0.0",
   "private": true,
-  "description": "Use an iPhone's back camera as an OBS source over the local network",
+  "description": "Use an iPhone's camera as an OBS source over the local network",
   "type": "module",
   "engines": {
     "node": ">=24.2"
@@ -14,20 +14,52 @@
     "certs": "node scripts/certs.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "npm run build && playwright test"
+    "test:e2e": "npm run build && playwright test",
+    "desktop": "npm run build && electron .",
+    "package": "npm run build && electron-builder --win"
   },
   "dependencies": {
     "esbuild": "^0.28.2",
-    "qrcode-terminal": "^0.12.0",
+    "qrcode": "^1.5.4",
     "ws": "^8.23.4"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
-    "@types/qrcode-terminal": "^0.12.2",
+    "@types/qrcode": "^1.5.6",
     "@types/ws": "^8.18.2",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "selfsigned": "^5.5.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
+  },
+  "main": "out/desktop/main.cjs",
+  "build": {
+    "appId": "local.phonecam",
+    "productName": "PhoneCam",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**",
+      "public/**",
+      "package.json",
+      "!node_modules/**"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "public/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "PhoneCam-Setup-${version}.${ext}"
+    },
+    "npmRebuild": false,
+    "publish": null
   }
 }

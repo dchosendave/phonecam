@@ -163,6 +163,66 @@ test('quality and lens change without reconnecting, and the overlay shows it', a
   expect(await pcCount(view)).toBe(1);
 });
 
+test('the picture follows the phone as it turns', async ({ page, context, server }) => {
+  // A canvas stands in for the camera, because the fake camera cannot turn.
+  await page.addInitScript(() => {
+    const canvas = document.createElement('canvas');
+    const turn = (width: number, height: number) => Object.assign(canvas, { width, height });
+    turn(1280, 720);
+    setInterval(() => {
+      const g = canvas.getContext('2d')!;
+      g.fillStyle = `hsl(${Date.now() % 360} 80% 50%)`;
+      g.fillRect(0, 0, canvas.width, canvas.height);
+    }, 33);
+    Object.assign(window, { turn });
+    navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(30);
+  });
+  await page.goto(`${server.http}/camera#${TOKEN}`);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.locator('#delivered')).toContainText('Landscape 1280×720');
+
+  const view = await context.newPage();
+  await view.setViewportSize({ width: 1920, height: 1080 });
+  await openViewer(view, server);
+  const cover = await context.newPage();
+  await cover.setViewportSize({ width: 1920, height: 1080 });
+  await openViewer(cover, server, '?fit=cover');
+  await expectVideo(view);
+  await expect(view.locator('#video')).toHaveCSS('object-fit', 'cover');
+
+  await page.evaluate(() => (window as unknown as { turn(w: number, h: number): void }).turn(720, 1280));
+  await expect(page.locator('#delivered')).toContainText('Portrait 720×1280');
+  await expect(view.locator('#video')).toHaveCSS('object-fit', 'contain'); // whole picture, not a crop
+  await expect(cover.locator('#video')).toHaveCSS('object-fit', 'cover');
+  await view.setViewportSize({ width: 1080, height: 1920 }); // as when OBS resizes the source
+  await expect(view.locator('#video')).toHaveCSS('object-fit', 'cover');
+  expect(await pcCount(view)).toBe(1);
+});
+
+test('front camera and mirroring reach OBS without reconnecting', async ({ page, context, server }) => {
+  await startCamera(page, server);
+  const view = await context.newPage();
+  await openViewer(view, server);
+  await expectVideo(view);
+  const asked = () =>
+    page.evaluate(() => (window as unknown as { asked: MediaTrackConstraints[] }).asked.at(-1)!.facingMode);
+  expect(await asked()).toEqual({ ideal: 'environment' });
+  await page.getByRole('button', { name: 'Use front camera' }).click();
+  await expect(page.getByRole('button', { name: 'Use back camera' })).toBeEnabled();
+  expect(await asked()).toEqual({ ideal: 'user' });
+
+  await expect(view.locator('#video')).toHaveCSS('transform', 'none');
+  await page.getByRole('button', { name: 'Mirror' }).click();
+  await expect(view.locator('#video')).toHaveCSS('transform', 'matrix(-1, 0, 0, 1, 0, 0)');
+  await view.reload();
+  await expectVideo(view);
+  await expect(view.locator('#video')).toHaveCSS('transform', 'matrix(-1, 0, 0, 1, 0, 0)');
+  await page.getByRole('button', { name: 'Use back camera' }).click();
+  await expect(page.getByRole('button', { name: 'Use front camera' })).toBeEnabled();
+  await expectVideo(view);
+  expect(await pcCount(page)).toBe(2); // one per viewer page load, none for the switches
+});
+
 test.describe('camera page', () => {
   test('explains a wrong token, a missing token and a refused camera', async ({ page, server }) => {
     await startCamera(page, server, 'wrong-token');

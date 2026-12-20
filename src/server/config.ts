@@ -6,6 +6,8 @@ import path from 'node:path';
 export const ROOT = path.resolve(import.meta.dirname, '../..');
 
 export interface Config {
+  /** Where the pages and scripts are. */
+  root: string;
   dev: boolean;
   httpsPort: number;
   httpPort: number;
@@ -29,17 +31,18 @@ export function readHostIp(env: NodeJS.ProcessEnv): string | undefined {
   return ip;
 }
 
-export const certDir = (env: NodeJS.ProcessEnv) => path.resolve(ROOT, env.CERT_DIR || 'certs');
-
-export function loadConfig(env: NodeJS.ProcessEnv): Config {
+/** `dataDir` holds the certificate and token. An installed app cannot write next to its own files. */
+export function loadConfig(env: NodeJS.ProcessEnv, root = ROOT, dataDir = root): Config {
+  const certDir = path.resolve(dataDir, env.CERT_DIR || 'certs');
   return {
+    root,
     dev: env.PHONECAM_DEV === '1',
     httpsPort: port(env.HTTPS_PORT, 8443, 'HTTPS_PORT'),
     httpPort: port(env.HTTP_PORT, 8080, 'HTTP_PORT'),
     hostIp: readHostIp(env),
-    certFile: path.join(certDir(env), 'cert.pem'),
-    keyFile: path.join(certDir(env), 'key.pem'),
-    localDir: path.resolve(ROOT, env.LOCAL_DIR || '.local'),
+    certFile: path.join(certDir, 'cert.pem'),
+    keyFile: path.join(certDir, 'key.pem'),
+    localDir: path.resolve(dataDir, env.LOCAL_DIR || '.local'),
   };
 }
 

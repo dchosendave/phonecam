@@ -1,4 +1,4 @@
-import type { ServerMessage } from '../shared/messages.ts';
+import { orientationOf, type ServerMessage } from '../shared/messages.ts';
 import {
   CONNECT_TIMEOUT_MS,
   DISCONNECT_GRACE_MS,
@@ -18,8 +18,17 @@ const REQUEST_EVERY_MS = 5000;
 const video = document.getElementById('video') as HTMLVideoElement;
 const debug = document.getElementById('debug') as HTMLElement;
 const params = new URLSearchParams(location.search);
-video.classList.toggle('contain', params.get('fit') === 'contain');
+const fit = params.get('fit');
 debug.hidden = params.get('debug') !== '1';
+
+/** Fills the source, but shows the whole picture when the phone is held the other way round. */
+function applyFit(): void {
+  const turned =
+    video.videoWidth > 0 &&
+    orientationOf({ width: video.videoWidth, height: video.videoHeight }) !==
+      orientationOf({ width: innerWidth, height: innerHeight });
+  video.classList.toggle('contain', fit === 'contain' || (fit !== 'cover' && turned));
+}
 
 interface Peer {
   connId: string;
@@ -54,6 +63,9 @@ function onMessage(m: ServerMessage): void {
       return void accept(m.connId, m.sdp);
     case 'camera-candidate':
       if (peer?.connId === m.connId) peer.candidates.add(m.candidate);
+      return;
+    case 'camera-status':
+      video.classList.toggle('mirror', m.status.mirror);
       return;
     case 'rejected':
       refusal = m.reason === 'viewers-full' ? 'two viewers are already connected' : m.reason;
@@ -170,5 +182,8 @@ async function loop(): Promise<void> {
   setTimeout(loop, TICK_MS);
 }
 
+for (const event of ['loadedmetadata', 'resize']) video.addEventListener(event, applyFit);
+window.addEventListener('resize', applyFit);
+applyFit();
 socket.start();
 void loop();

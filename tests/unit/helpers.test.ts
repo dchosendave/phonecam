@@ -3,7 +3,7 @@ import os, { type NetworkInterfaceInfo } from 'node:os';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { cameraState, type CameraFacts } from '../../src/client/camera-state.ts';
-import { describeCameraError, describeSettings } from '../../src/client/capture.ts';
+import { describeCameraError, describeVideo } from '../../src/client/capture.ts';
 import { RemoteCandidates, preferH264 } from '../../src/client/rtc.ts';
 import { formatStats, readStats } from '../../src/client/stats.ts';
 import { loadConfig, loadToken } from '../../src/server/config.ts';
@@ -83,8 +83,9 @@ it('shows one clear camera state', () => {
 });
 
 it('describes settings and errors in plain words', () => {
-  expect(describeSettings({ width: 1920, height: 1080, frameRate: 29.97 })).toBe('1920×1080 at 30 fps');
-  expect(describeSettings({})).toBe('Unknown size');
+  expect(describeVideo(1920, 1080, 29.97)).toBe('Landscape 1920×1080 at 30 fps');
+  expect(describeVideo(1080, 1920, undefined)).toBe('Portrait 1080×1920');
+  expect(describeVideo(0, 0, 30)).toBe('');
   expect(describeCameraError(new DOMException('', 'NotAllowedError'))).toContain('Website Settings');
   expect(describeCameraError(new Error('odd'))).toContain('odd');
 });

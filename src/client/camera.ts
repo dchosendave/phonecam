@@ -1,12 +1,13 @@
-import type { ServerMessage } from '../shared/messages.ts';
+import type { CameraStatus, ServerMessage } from '../shared/messages.ts';
 import { cameraState, type CameraState } from './camera-state.ts';
 import {
   QUALITIES,
   describeCameraError,
-  describeSettings,
+  describeVideo,
   listLenses,
   openCamera,
   videoConstraints,
+  type CameraChoice,
   type QualityId,
 } from './capture.ts';
 import { randomId } from './rtc.ts';
@@ -23,6 +24,8 @@ const controls = $('controls');
 const delivered = $('delivered');
 const notice = $('notice');
 const lensSelect = $<HTMLSelectElement>('lens');
+const flipButton = $<HTMLButtonElement>('flip');
+const mirrorButton = $<HTMLButtonElement>('mirror');
 const qualityButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-quality]')];
 
 const MUTE_GRACE_MS = 1500;
@@ -37,13 +40,16 @@ let needsResume = false;
 /** True only until the server accepts a user's tap. Automatic reconnects never push out another phone. */
 let takeover = false;
 let quality: QualityId = '1080p30';
-let deviceId: string | null = null;
+let choice: CameraChoice = { facing: 'back', deviceId: null };
+let mirror = false;
+let sentStatus = '';
 let track: MediaStreamTrack | null = null;
 
 const pool = new SenderPool((m) => socket.send(m), render);
 const socket = new SignalSocket({
   hello: () => ({ type: 'hello', role: 'camera', token: pairingToken(), cameraId, takeover }),
   onConnected: (connected) => {
+    sentStatus = '';
     if (connected) takeover = false;
     else pool.signalingLost();
     render();
@@ -134,11 +140,11 @@ function withCamera<T>(job: () => Promise<T>): Promise<T> {
   return result;
 }
 
-async function open(lens: string | null): Promise<void> {
-  const next = await openCamera(quality, lens);
+async function open(wanted: CameraChoice): Promise<void> {
+  const next = await openCamera(quality, wanted);
   if (!running) return next.stop();
   useTrack(next);
-  deviceId = next.getSettings().deviceId ?? lens;
+  choice = { facing: wanted.facing, deviceId: next.getSettings().deviceId ?? wanted.deviceId };
   await refreshLenses();
 }
 
@@ -149,7 +155,7 @@ async function recoverCamera(): Promise<void> {
     // iOS refuses the camera to hidden pages. Becoming visible tries again.
     if (!running || needsResume || document.hidden || cameraWorks()) return;
     try {
-      await open(deviceId);
+      await open(choice);
     } catch (err) {
       console.warn('camera recovery failed', err);
       needsResume = running;
@@ -166,9 +172,9 @@ function scheduleRecovery(): void {
 }
 
 async function refreshLenses(): Promise<void> {
-  const lenses = await listLenses().catch(() => []);
+  const lenses = await listLenses(choice.facing).catch(() => []);
   lensSelect.replaceChildren(
-    ...lenses.map((l) => new Option(l.label, l.deviceId, false, l.deviceId === deviceId)),
+    ...lenses.map((l) => new Option(l.label, l.deviceId, false, l.deviceId === choice.deviceId)),
   );
   lensSelect.disabled = lenses.length < 2;
 }
@@ -193,10 +199,10 @@ async function start(): Promise<void> {
   action.disabled = true;
   action.textContent = 'Starting…';
   try {
-    await withCamera(() => open(deviceId));
+    await withCamera(() => open(choice));
   } catch (err) {
     error = describeCameraError(err);
-    deviceId = null;
+    choice = { facing: choice.facing, deviceId: null };
   }
   action.disabled = false;
   if (error) return shutDown();
@@ -212,7 +218,7 @@ async function resume(): Promise<void> {
   action.disabled = true;
   notice.textContent = '';
   try {
-    await withCamera(() => open(deviceId));
+    await withCamera(() => open(choice));
     needsResume = false;
     void wakeLock.enable();
     socket.probe();
@@ -243,13 +249,12 @@ async function change(apply: () => Promise<void>, undo: () => Promise<void>): Pr
 }
 
 function setControlsDisabled(disabled: boolean): void {
-  for (const b of qualityButtons) b.disabled = disabled;
+  for (const b of [...qualityButtons, flipButton]) b.disabled = disabled;
   lensSelect.disabled = disabled || lensSelect.options.length < 2;
 }
 
-function changeLens(): void {
-  const previous = deviceId;
-  const next = lensSelect.value;
+function changeCamera(next: CameraChoice): void {
+  const previous = choice;
   void change(
     () => open(next),
     async () => {
@@ -263,9 +268,9 @@ async function applyQuality(next: QualityId): Promise<void> {
   quality = next;
   try {
     if (!track) throw new Error('no camera');
-    await track.applyConstraints(videoConstraints(next, deviceId));
+    await track.applyConstraints(videoConstraints(next, choice));
   } catch {
-    await open(deviceId);
+    await open(choice);
   }
   pool.setMaxBitrate(QUALITIES[next].maxBitrate);
 }
@@ -282,7 +287,7 @@ function changeQuality(next: QualityId): void {
 // --- display ----------------------------------------------------------------
 
 const TEXT: Record<CameraState, { status: string; message: string; action: string | null }> = {
-  idle: { status: 'Ready', message: 'Send the back camera to OBS on your PC.', action: 'Start' },
+  idle: { status: 'Ready', message: 'Send this phone\'s camera to OBS on your PC.', action: 'Start' },
   waiting: { status: 'Waiting for OBS', message: '', action: null },
   live: { status: 'Live', message: '', action: null },
   reconnecting: { status: 'Reconnecting', message: '', action: null },
@@ -312,15 +317,38 @@ function render(): void {
   if (text.action && !action.disabled) action.textContent = text.action;
   controls.hidden = !running || state === 'resume';
   for (const b of qualityButtons) b.setAttribute('aria-pressed', String(b.dataset.quality === quality));
-  renderDelivered();
+  flipButton.textContent = choice.facing === 'front' ? 'Use back camera' : 'Use front camera';
+  mirrorButton.setAttribute('aria-pressed', String(mirror));
+  preview.classList.toggle('mirror', mirror);
+  renderVideo();
 }
 
-function renderDelivered(): void {
-  delivered.textContent = track ? describeSettings(track.getSettings()) : '';
+/**
+ * Shows the delivered video and tells the PC about it. The preview's size follows the
+ * phone as it turns, while the track's own settings may not.
+ */
+function renderVideo(): void {
+  const { videoWidth: width, videoHeight: height } = preview;
+  delivered.textContent = track ? describeVideo(width, height, track.getSettings().frameRate) : '';
+  if (!track || !width || !height || !socket.connected) return;
+  const status: CameraStatus = { width, height, facing: choice.facing, mirror };
+  const key = JSON.stringify(status);
+  if (key === sentStatus) return;
+  sentStatus = key;
+  socket.send({ type: 'camera-status', status });
 }
 
 action.addEventListener('click', () => void (needsResume ? resume() : start()));
-lensSelect.addEventListener('change', changeLens);
+lensSelect.addEventListener('change', () => changeCamera({ facing: choice.facing, deviceId: lensSelect.value }));
+flipButton.addEventListener('click', () =>
+  changeCamera({ facing: choice.facing === 'front' ? 'back' : 'front', deviceId: null }),
+);
+mirrorButton.addEventListener('click', () => {
+  mirror = !mirror;
+  render();
+});
+preview.addEventListener('loadedmetadata', renderVideo);
+preview.addEventListener('resize', renderVideo); // fires when the phone turns
 for (const b of qualityButtons) b.addEventListener('click', () => changeQuality(b.dataset.quality as QualityId));
 
 document.addEventListener('visibilitychange', () => {
@@ -334,7 +362,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', () => socket.probe());
 // Safari can settle on different settings a moment after a change.
 setInterval(() => {
-  if (running && !document.hidden) renderDelivered();
+  if (running && !document.hidden) renderVideo();
 }, 2000);
 
 render();
