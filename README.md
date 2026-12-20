@@ -13,7 +13,7 @@ The server only serves two pages and passes connection messages between them. Vi
 **Status**
 
 - Confirmed on a real iPhone with OBS: live video, lens switching and every reconnection case.
-- Verified with a fake camera or a fake OBS only: turning the phone, front camera, mirroring, resizing the OBS source, quality choices and the desktop app.
+- Verified with a fake camera or a fake OBS only: turning the phone, front camera, mirroring, resizing the OBS source, quality choices, the desktop app and the Home Screen app.
 - Not done yet: the 30 minute gaming session.
 
 ## First-time setup
@@ -47,14 +47,24 @@ You need Node 24.2 or newer, OBS Studio, and the iPhone on the same network as t
 
 ## Desktop app
 
-The desktop app runs the same server in a normal window, so you don't need a terminal. It shows the QR code and the connection status, walks through the certificate, and keeps running in the tray when you close its window.
+The desktop app runs the same server in a normal window, so you don't need a terminal. It shows the QR code until the phone connects, then whether you are live. The server, network address, OBS password and certificate are under **Settings**. It keeps running in the tray when you close its window.
 
 - Run it from this folder with `npm run desktop`. It shares the certificate and pairing token with `npm start`.
-- Or build an installer with `npm run package`. The result is `release/PhoneCam-Setup-1.0.0.exe`. It isn't code-signed, so Windows SmartScreen warns about it.
+- Or build an installer with `npm run package`. The result is `release/PhoneCam-Setup-1.1.0.exe`. It isn't code-signed, so Windows SmartScreen warns about it.
 
 The installed app keeps its own data in `%APPDATA%\PhoneCam`. The first time, click **Create certificate** and scan its new QR code. The iPhone doesn't need a new profile. If Windows Firewall asks about PhoneCam, allow **Private networks** only.
 
 Run either the app or `npm start`, not both. They use the same ports.
+
+## Install it on the iPhone
+
+1. Scan the QR code and open the link in Safari.
+2. Open the Share menu and choose **Add to Home Screen**. If it offers **Open as Web App**, leave that on.
+3. From then on, open PhoneCam from its icon and tap **Start**. It runs full screen, without Safari's bars, and needs no QR code.
+
+iOS may ask for the camera each time you open it. If the app says it isn't paired, open the QR link in Safari, copy its address and paste it into the app once. If the PC's address changes, delete the icon and add it again. Reserving an address for the PC in the router prevents this.
+
+The PC still has to be running PhoneCam, and a new iPhone still needs the certificate.
 
 ## Daily use
 
@@ -73,7 +83,7 @@ The viewer adjusts by itself. When the phone is held the same way round as the O
 To have OBS change the source to 1080x1920 or 1920x1080 as well:
 
 1. In OBS, open **Tools > WebSocket Server Settings**, turn on the server and copy the password with **Show Connect Info**.
-2. In the desktop app, turn on **Resize the source when the phone turns** and save the password. With `npm start`, set `$env:OBS_PASSWORD` first.
+2. In the desktop app, open **Settings**, turn on **Resize the OBS source when the phone turns** and save the password. With `npm start`, set `$env:OBS_PASSWORD` first.
 3. In OBS, right-click the source and choose **Transform > Fit to screen** once. It then stays inside the canvas at either size.
 
 Options for the OBS URL, joined with `&`:
@@ -130,7 +140,7 @@ $env:HOST_IP = "192.168.1.20"; npm run certs; npm start
 
 **The picture stays sideways when the phone turns.** Turn off the iPhone's rotation lock.
 
-**OBS doesn't resize the source.** The desktop app says why under **Show it in OBS**. The source must use the viewer URL exactly as shown there, and OBS must be open with its WebSocket server on.
+**OBS doesn't resize the source.** The desktop app says why under **Settings**. The source must use the viewer URL exactly as shown on the main screen, and OBS must be open with its WebSocket server on.
 
 **The video stutters or lags.** Open the viewer with `?debug=1`. Packet loss or a high round trip points to Wi-Fi: use 5 GHz, move closer to the router, or connect the PC by cable. If those look fine, try 720p 30.
 
@@ -151,6 +161,9 @@ $env:HOST_IP = "192.168.1.20"; npm run certs; npm start
 - **The preview's size decides the orientation**, not the track settings or the screen, because it is what the phone really sends.
 - **Orientation, side and mirroring travel as one status message.** The server keeps the latest, so a refreshed OBS source gets it too.
 - **OBS is resized through its own WebSocket server** with a small client built on `ws`. It changes only width and height, and only on browser sources that show the viewer.
+- **The phone page has no web manifest or service worker.** The Home Screen keeps the exact link it was added from only when no manifest replaces it, and that link holds the pairing code. Serving the code in a manifest would give it to anyone on the network. Offline use makes no sense here.
+- **A pairing code is remembered on the phone** once the server has accepted it, and forgotten when the server refuses it.
+- **Colors follow the OBS dark theme** on both the desktop app and the phone page. Red is used only for live and errors.
 - **Electron rather than Tauri**, because the server is already Node and runs inside Electron unchanged.
 - **The desktop app encrypts the OBS password** with Windows' own protection for your user account.
 - **Node runs the TypeScript directly**, so only the browser code is bundled.

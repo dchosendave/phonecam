@@ -14,6 +14,10 @@ type Routes = ReadonlyMap<string, { file: string; type: string }>;
 const page = (root: string, name: string): [string, { file: string; type: string }][] => [
   [`/${name}`, { file: path.join(root, `public/${name}.html`), type: 'text/html; charset=utf-8' }],
   [`/${name}.css`, { file: path.join(root, `public/${name}.css`), type: 'text/css; charset=utf-8' }],
+  // The Home Screen icon of the phone page.
+  ...(name === 'camera'
+    ? [['/touch-icon.png', { file: path.join(root, 'public/touch-icon.png'), type: 'image/png' }] as [string, { file: string; type: string }]]
+    : []),
   [`/${name}.js`, { file: path.join(root, `out/${name}.js`), type: 'text/javascript; charset=utf-8' }],
 ];
 
@@ -29,7 +33,7 @@ export function createRequestHandler(routes: Routes, origins: readonly string[])
     'Referrer-Policy': 'no-referrer',
     // Inline styles stay allowed because OBS injects its "Custom CSS" as a <style> element.
     'Content-Security-Policy':
-      `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; ` +
+      `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; ` +
       `media-src 'self' blob:; connect-src 'self' ${sockets}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
   };
   return async (req, res) => {

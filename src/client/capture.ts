@@ -65,9 +65,10 @@ export function describeVideo(width: number, height: number, frameRate: number |
   return `${name} ${width}×${height}${frameRate ? ` at ${Math.round(frameRate)} fps` : ''}`;
 }
 
-export function describeCameraError(err: unknown): string {
+export function describeCameraError(err: unknown, installed = false): string {
   switch ((err as { name?: string } | null)?.name) {
     case 'NotAllowedError':
+      if (installed) return 'PhoneCam is not allowed to use the camera. Close the app, open it again, then choose Allow.';
       return 'Safari is not allowed to use the camera. Tap the page menu in the address bar, open Website Settings, set Camera to Allow, then try again.';
     case 'NotFoundError':
     case 'OverconstrainedError':

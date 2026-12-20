@@ -31,42 +31,55 @@ async function launch(certs: string | null, index: number, use: (app: ElectronAp
   }
 }
 
-test('the desktop app runs the server and follows the phone', async ({ serverDir, page }, info) => {
+test('the desktop app runs the server and follows the phone', async ({ serverDir, page, context }, info) => {
   await launch(serverDir, info.parallelIndex, async (_app, window, port, data) => {
     const title = window.locator('#title');
-    await expect(title).toHaveText('Waiting for your phone');
+    const shot = (name: string) => window.screenshot({ path: info.outputPath(`desktop-${name}.png`) });
+    await expect(title).toHaveText('Scan with your iPhone');
     await expect(window.locator('#setup')).toBeHidden();
-    expect(await window.locator('#qr').evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth))).toBeGreaterThan(0);
-    await window.screenshot({ path: info.outputPath('waiting.png'), fullPage: true });
+    expect(
+      await window.locator('#qr').evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth)),
+    ).toBeGreaterThan(0);
+    await shot('pair');
 
     await instrument(page);
     await page.goto(`http://localhost:${port}/camera#${TOKEN}`);
     await page.getByRole('button', { name: 'Start' }).click();
-    await expect(title).toHaveText('Phone connected, waiting for OBS');
-    await expect(window.locator('#detail')).toContainText('Back camera, landscape, 1920×1080');
+    await expect(title).toHaveText('Phone connected');
+    await expect(window.locator('#qr')).toBeHidden();
+    const view = await context.newPage();
+    await view.goto(`http://127.0.0.1:${port}/view`);
+    await expect(title).toHaveText('Live in OBS');
+    await expect(window.locator('#detail')).toHaveText('Back camera, landscape');
+    await expect(window.locator('#frame')).toHaveText('1920×1080');
+    await shot('live');
+    await window.getByRole('button', { name: 'Show QR code' }).click();
+    await expect(window.locator('#qr')).toBeVisible();
 
-    await window.getByLabel('Resize the source').check();
-    await window.getByLabel('Password from OBS').fill('my-obs-password');
+    await window.getByRole('button', { name: 'Settings' }).click();
+    await window.getByLabel('Resize the OBS source').check();
+    await window.getByLabel('OBS password').fill('my-obs-password');
     await window.getByRole('button', { name: 'Save' }).click();
     await expect(window.locator('#obs-password')).toHaveAttribute('placeholder', 'Saved');
     await expect(window.locator('#obs-state')).toContainText('Looking for OBS');
     expect(readFileSync(path.join(data, 'certs/settings.json'), 'utf8')).not.toContain('my-obs-password');
-    await window.screenshot({ path: info.outputPath('connected.png'), fullPage: true });
+    await shot('settings');
 
     await window.getByRole('button', { name: 'Stop' }).click();
-    await expect(title).toHaveText('Stopped');
-    await expect(page.locator('#status')).toHaveText('Reconnecting');
+    await window.getByRole('button', { name: 'Back' }).click();
+    await expect(title).toHaveText('PhoneCam is off');
+    await expect(page.locator('#status')).not.toHaveText('Waiting for OBS');
     await window.getByRole('button', { name: 'Start' }).click();
-    await expect(title).toHaveText('Phone connected, waiting for OBS');
+    await expect(title).toHaveText('Live in OBS');
   });
 });
 
 test('the desktop app guides the first setup, and closing its window keeps it running', async ({}, info) => {
   await launch(null, 10 + info.parallelIndex, async (app, window) => {
-    await expect(window.locator('#title')).toHaveText('Setup needed');
+    await expect(window.locator('#title')).toHaveText('Set up the secure connection');
     await expect(window.locator('#setup')).toBeVisible();
-    await expect(window.locator('#phone')).toBeHidden();
-    await window.screenshot({ path: info.outputPath('setup.png'), fullPage: true });
+    await expect(window.locator('#qr')).toBeHidden();
+    await window.screenshot({ path: info.outputPath('desktop-setup.png') });
 
     const visible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible());
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());

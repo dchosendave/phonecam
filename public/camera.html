@@ -3,7 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#101214" />
+    <meta name="theme-color" content="#1d1f26" />
+    <!-- No web manifest on purpose: without one, the Home Screen keeps this exact link with its pairing code. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="PhoneCam" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="apple-touch-icon" href="/touch-icon.png" />
     <title>PhoneCam</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/camera.css" />
@@ -20,18 +26,23 @@
     <main>
       <p id="message"></p>
       <button id="action" type="button">Start</button>
+      <form id="pair" hidden>
+        <input id="pair-link" type="text" inputmode="url" aria-label="PhoneCam link" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" />
+        <button type="submit">Pair</button>
+      </form>
+      <p id="tip" hidden>To use PhoneCam as an app, open Safari's Share menu and choose Add to Home Screen.</p>
     </main>
 
     <footer>
       <p id="notice" role="alert"></p>
       <div id="controls" hidden>
         <div class="group" role="group" aria-label="Quality">
-          <button type="button" data-quality="720p30" aria-pressed="false">720p 30</button>
-          <button type="button" data-quality="1080p30" aria-pressed="true">1080p 30</button>
+          <button type="button" data-quality="720p30" aria-pressed="false">720p</button>
+          <button type="button" data-quality="1080p30" aria-pressed="true">1080p</button>
           <button type="button" data-quality="1080p60" aria-pressed="false">1080p 60</button>
         </div>
-        <div class="group">
-          <button type="button" id="flip">Use front camera</button>
+        <div class="group" role="group" aria-label="Camera">
+          <button type="button" id="flip" aria-label="Flip to front camera">Flip</button>
           <button type="button" id="mirror" aria-pressed="false">Mirror</button>
         </div>
         <select id="lens" aria-label="Lens"></select>

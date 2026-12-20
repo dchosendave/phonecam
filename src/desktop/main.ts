@@ -175,11 +175,13 @@ function showWindow(): void {
     return;
   }
   window = new BrowserWindow({
-    width: 880,
-    height: 700,
-    minWidth: 420,
+    width: 780,
+    height: 620,
+    minWidth: 480,
     minHeight: 480,
-    backgroundColor: '#15181a',
+    backgroundColor: '#1d1f26',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#272a33', symbolColor: '#fefefe', height: 44 },
     icon: iconFile,
     title: 'PhoneCam',
     autoHideMenuBar: true,

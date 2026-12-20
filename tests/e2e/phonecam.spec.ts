@@ -149,7 +149,7 @@ test('quality and lens change without reconnecting, and the overlay shows it', a
     );
   await expect.poll(bitrate).toBe(8_000_000);
   await expect(page.locator('#delivered')).toContainText('1920×1080');
-  await page.getByRole('button', { name: '720p 30' }).click();
+  await page.getByRole('button', { name: '720p' }).click();
   await expect(page.locator('#delivered')).toContainText('1280×720');
   await expect.poll(bitrate).toBe(4_000_000);
 
@@ -207,8 +207,8 @@ test('front camera and mirroring reach OBS without reconnecting', async ({ page,
   const asked = () =>
     page.evaluate(() => (window as unknown as { asked: MediaTrackConstraints[] }).asked.at(-1)!.facingMode);
   expect(await asked()).toEqual({ ideal: 'environment' });
-  await page.getByRole('button', { name: 'Use front camera' }).click();
-  await expect(page.getByRole('button', { name: 'Use back camera' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Flip to front camera' }).click();
+  await expect(page.getByRole('button', { name: 'Flip to back camera' })).toBeEnabled();
   expect(await asked()).toEqual({ ideal: 'user' });
 
   await expect(view.locator('#video')).toHaveCSS('transform', 'none');
@@ -217,13 +217,41 @@ test('front camera and mirroring reach OBS without reconnecting', async ({ page,
   await view.reload();
   await expectVideo(view);
   await expect(view.locator('#video')).toHaveCSS('transform', 'matrix(-1, 0, 0, 1, 0, 0)');
-  await page.getByRole('button', { name: 'Use back camera' }).click();
-  await expect(page.getByRole('button', { name: 'Use front camera' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Flip to back camera' }).click();
+  await expect(page.getByRole('button', { name: 'Flip to front camera' })).toBeEnabled();
   await expectVideo(view);
   expect(await pcCount(page)).toBe(2); // one per viewer page load, none for the switches
 });
 
 test.describe('camera page', () => {
+  test('can be installed, and stays paired when opened without its code', async ({ page, server }) => {
+    const pretend = (standalone: boolean) =>
+      page.addInitScript((value) => Object.defineProperty(navigator, 'standalone', { value, configurable: true }), standalone);
+    await pretend(false);
+    await page.goto(`${server.http}/camera#${TOKEN}`);
+    await expect(page.locator('#tip')).toBeVisible();
+    const icon = await page.locator('link[rel=apple-touch-icon]').getAttribute('href');
+    expect((await page.request.get(server.http + icon)).headers()['content-type']).toBe('image/png');
+
+    // Opened from the Home Screen with nothing saved: paste the link once.
+    await pretend(true);
+    await page.goto('about:blank');
+    await page.goto(`${server.http}/camera`);
+    await expect(page.locator('#tip')).toBeHidden();
+    await page.getByRole('button', { name: 'Start' }).click();
+    await page.getByLabel('PhoneCam link').fill('https://example.com/');
+    await page.getByRole('button', { name: 'Pair' }).click();
+    await expect(page.locator('#notice')).toContainText('not a PhoneCam link');
+    await page.getByLabel('PhoneCam link').fill(`${server.https}/camera#${TOKEN}`);
+    await page.getByRole('button', { name: 'Pair' }).click();
+    await expectStatus(page, 'Waiting for OBS');
+
+    await page.goto('about:blank');
+    await page.goto(`${server.http}/camera`);
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expectStatus(page, 'Waiting for OBS');
+  });
+
   test('explains a wrong token, a missing token and a refused camera', async ({ page, server }) => {
     await startCamera(page, server, 'wrong-token');
     await expectStatus(page, 'Error');

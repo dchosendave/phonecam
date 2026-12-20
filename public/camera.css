@@ -1,7 +1,11 @@
+/* Colors follow the OBS dark theme, like desktop.css. */
 :root {
   color-scheme: dark;
-  --panel: rgb(16 18 20 / 78%);
-  --state: #9aa4ad;
+  --bg: #1d1f26;
+  --panel: rgb(39 42 51 / 88%);
+  --text: #fefefe;
+  --primary: #284cb8;
+  --state: #b1b5c1;
 }
 
 * {
@@ -17,8 +21,8 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #101214;
-  color: #f4f6f7;
+  background: var(--bg);
+  color: var(--text);
   font: 17px/1.4 -apple-system, system-ui, sans-serif;
   -webkit-text-size-adjust: 100%;
 }
@@ -36,13 +40,13 @@ body {
 }
 
 [data-state='live'] {
-  --state: #ff4d4f;
+  --state: #f0475b;
 }
 
 [data-state='waiting'],
 [data-state='reconnecting'],
 [data-state='resume'] {
-  --state: #ffc247;
+  --state: #eac23a;
 }
 
 #preview {
@@ -117,7 +121,7 @@ button,
 select {
   min-height: 52px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--panel);
   color: inherit;
   font: inherit;
@@ -128,8 +132,7 @@ select {
   min-width: min(100%, 240px);
   min-height: 76px;
   padding: 0 32px;
-  background: #f4f6f7;
-  color: #101214;
+  background: var(--primary);
   font-size: 22px;
   font-weight: 600;
 }
@@ -146,8 +149,8 @@ select:disabled {
 }
 
 :focus-visible {
-  outline: 3px solid #6bb1ff;
-  outline-offset: 2px;
+  outline: 3px solid #9db4ff;
+  outline-offset: -3px;
 }
 
 footer {
@@ -165,25 +168,47 @@ footer {
 
 .group {
   display: flex;
-  flex: 1 1 300px;
-  gap: 6px;
-  max-width: 420px;
+  flex: 1 1 auto;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 8px;
 }
 
 .group button {
-  flex: 1;
-  padding: 0 8px;
+  flex: 1 1 auto;
+  padding: 0 16px;
+  border-radius: 0;
   white-space: nowrap;
 }
 
 .group [aria-pressed='true'] {
-  background: #f4f6f7;
-  color: #101214;
+  background: var(--primary);
 }
 
 #lens {
-  flex: 1 1 200px;
+  flex: 1 1 180px;
   min-width: 0;
-  max-width: 420px;
   padding: 0 14px;
+}
+
+#pair {
+  display: flex;
+  gap: 8px;
+  width: min(100%, 480px);
+}
+
+#pair input {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+}
+
+#pair button {
+  padding: 0 20px;
 }

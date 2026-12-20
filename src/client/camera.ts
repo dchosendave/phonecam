@@ -10,6 +10,7 @@ import {
   type CameraChoice,
   type QualityId,
 } from './capture.ts';
+import { forgetToken, pairingToken, rememberToken, tokenFromLink } from './pairing.ts';
 import { randomId } from './rtc.ts';
 import { SenderPool } from './senders.ts';
 import { SignalSocket } from './socket.ts';
@@ -27,6 +28,14 @@ const lensSelect = $<HTMLSelectElement>('lens');
 const flipButton = $<HTMLButtonElement>('flip');
 const mirrorButton = $<HTMLButtonElement>('mirror');
 const qualityButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-quality]')];
+
+const tip = $('tip');
+const pairForm = $<HTMLFormElement>('pair');
+const pairLink = $<HTMLInputElement>('pair-link');
+
+/** Only Safari has `standalone`: true when opened from the Home Screen, false in a tab. */
+const standalone = (navigator as { standalone?: boolean }).standalone;
+const installed = standalone === true;
 
 const MUTE_GRACE_MS = 1500;
 
@@ -50,16 +59,14 @@ const socket = new SignalSocket({
   hello: () => ({ type: 'hello', role: 'camera', token: pairingToken(), cameraId, takeover }),
   onConnected: (connected) => {
     sentStatus = '';
-    if (connected) takeover = false;
-    else pool.signalingLost();
+    if (connected) {
+      takeover = false;
+      rememberToken();
+    } else pool.signalingLost();
     render();
   },
   onMessage,
 });
-
-function pairingToken(): string {
-  return location.hash.slice(1);
-}
 
 function onMessage(m: ServerMessage): void {
   switch (m.type) {
@@ -77,6 +84,7 @@ function onMessage(m: ServerMessage): void {
       replaced = true;
       return shutDown();
     case 'rejected':
+      if (m.reason === 'bad-token') forgetToken();
       error =
         m.reason === 'bad-token'
           ? 'This link is not paired with the PC. Scan the QR code shown by PhoneCam on the PC.'
@@ -186,7 +194,11 @@ function startProblem(): string | null {
     return 'Safari only shares the camera over trusted HTTPS. Open the https:// link from the QR code, and check that the certificate is trusted on this iPhone.';
   }
   if (!('RTCPeerConnection' in window)) return 'This browser cannot send live video. Open this page in Safari.';
-  if (!pairingToken()) return 'This link has no pairing code. Scan the QR code shown by PhoneCam on the PC.';
+  if (!pairingToken()) {
+    return installed
+      ? 'This app is not paired yet. Open the QR link in Safari, copy its address, then paste it here.'
+      : 'This link has no pairing code. Scan the QR code shown by PhoneCam on the PC.';
+  }
   return null;
 }
 
@@ -201,7 +213,7 @@ async function start(): Promise<void> {
   try {
     await withCamera(() => open(choice));
   } catch (err) {
-    error = describeCameraError(err);
+    error = describeCameraError(err, installed);
     choice = { facing: choice.facing, deviceId: null };
   }
   action.disabled = false;
@@ -223,7 +235,7 @@ async function resume(): Promise<void> {
     void wakeLock.enable();
     socket.probe();
   } catch (err) {
-    notice.textContent = describeCameraError(err);
+    notice.textContent = describeCameraError(err, installed);
   }
   action.disabled = false;
   render();
@@ -238,7 +250,7 @@ async function change(apply: () => Promise<void>, undo: () => Promise<void>): Pr
     try {
       await apply();
     } catch (err) {
-      notice.textContent = describeCameraError(err);
+      notice.textContent = describeCameraError(err, installed);
       await undo().catch(() => {
         needsResume = running && !cameraWorks();
       });
@@ -316,8 +328,10 @@ function render(): void {
   action.hidden = text.action === null && !action.disabled;
   if (text.action && !action.disabled) action.textContent = text.action;
   controls.hidden = !running || state === 'resume';
+  tip.hidden = state !== 'idle' || standalone !== false;
+  pairForm.hidden = state !== 'error' || !!pairingToken();
   for (const b of qualityButtons) b.setAttribute('aria-pressed', String(b.dataset.quality === quality));
-  flipButton.textContent = choice.facing === 'front' ? 'Use back camera' : 'Use front camera';
+  flipButton.setAttribute('aria-label', `Flip to ${choice.facing === 'front' ? 'back' : 'front'} camera`);
   mirrorButton.setAttribute('aria-pressed', String(mirror));
   preview.classList.toggle('mirror', mirror);
   renderVideo();
@@ -339,6 +353,17 @@ function renderVideo(): void {
 }
 
 action.addEventListener('click', () => void (needsResume ? resume() : start()));
+pairForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const token = tokenFromLink(pairLink.value);
+  if (!token) {
+    notice.textContent = 'That is not a PhoneCam link. It ends with # and a long code.';
+    return;
+  }
+  notice.textContent = '';
+  location.hash = token;
+  void start();
+});
 lensSelect.addEventListener('change', () => changeCamera({ facing: choice.facing, deviceId: lensSelect.value }));
 flipButton.addEventListener('click', () =>
   changeCamera({ facing: choice.facing === 'front' ? 'back' : 'front', deviceId: null }),
