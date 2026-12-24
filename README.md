@@ -12,9 +12,8 @@ The server only serves two pages and passes connection messages between them. Vi
 
 **Status**
 
-- Confirmed on a real iPhone with OBS: live video, lens and front camera switching, quality choices, turning the phone, resizing the OBS source and every reconnection case.
-- Verified with a fake camera only: mirroring in OBS and the Home Screen app.
-- Not done yet: the 30 minute gaming session.
+- Confirmed on a real iPhone with OBS: live video, lens and front camera switching, mirroring, quality choices, turning the phone, resizing the OBS source, every reconnection case, the Home Screen app and a 30 minute gaming session.
+- Not tested: Android phones.
 
 ## First-time setup
 
