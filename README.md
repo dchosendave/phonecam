@@ -10,7 +10,7 @@ Use your phone as a webcam in OBS on Windows. Free, no account, and the video st
 - OBS follows when you turn the phone
 - Reconnects by itself
 
-Tested on an iPhone 13 and Windows 11. **Android is experimental** and hasn't been tested on a real phone yet.
+Works with iPhone (Safari) and Android (Chrome). Tested on an iPhone 13, one Android phone and Windows 11.
 
 ## Setup
 
@@ -35,23 +35,29 @@ The phone needs this to share its camera securely.
 
 2. In PhoneCam, click **Create certificate**, then **Yes**.
 
-### 3. Trust it on the phone
+### 3. Prepare the phone
 
-In PhoneCam, open **First time with this phone?** and click **Show rootCA.pem**. Email that file to yourself.
+**Android:** nothing to do. Chrome shows a "not private" warning the first time you open the link. On your own home network, tap **Advanced > Proceed**.
 
-**iPhone**
+**iPhone:**
 
-1. Open the file on the phone.
-2. Go to **Settings > General > VPN & Device Management**, tap the mkcert profile and install it.
-3. Go to **Settings > General > About > Certificate Trust Settings** and turn on mkcert.
+1. In PhoneCam, open **First time with this phone?** and click **Show rootCA.pem**.
+2. Email that file to yourself and open it on the iPhone.
+3. Go to **Settings > General > VPN & Device Management**, tap the mkcert profile and install it.
+4. Go to **Settings > General > About > Certificate Trust Settings** and turn on mkcert.
 
-**Android**
+<details>
+<summary><b>Get rid of the warning on Android</b></summary>
 
-1. Save the file to the phone.
+Chrome warns because it can't confirm that it's talking to your PC. Installing the certificate fixes that. Do this if you use PhoneCam often, or on a network you share with others.
+
+1. Send `rootCA.pem` to the phone and save it.
 2. In **Settings**, search for **CA certificate**.
 3. Choose **Install anyway** and pick the file. If you can't pick it, rename it to `rootCA.crt` first.
 
 Android may ask for a screen lock and warn that your network can be monitored. It shows that for every certificate added this way.
+
+</details>
 
 > [!WARNING]
 > Never share `rootCA-key.pem`, the file next to it. And only trust a certificate you made yourself, not one from someone else.
@@ -98,10 +104,10 @@ Add one to the end of the address, or join several with `&`, like `?fit=cover&de
 <details>
 <summary><b>The browser says the connection is not private</b></summary>
 
-Repeat [step 3](#3-trust-it-on-the-phone).
+See [step 3](#3-prepare-the-phone).
 
 - **iPhone:** the switch in **Certificate Trust Settings** is easy to miss.
-- **Android:** install it as a **CA certificate**, not a VPN, app or Wi-Fi one.
+- **Android:** tap **Advanced > Proceed**, or install the certificate as a **CA certificate**, not a VPN, app or Wi-Fi one.
 
 </details>
 

@@ -41,6 +41,11 @@ test('the desktop app runs the server and follows the phone', async ({ serverDir
       await window.locator('#qr').evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth)),
     ).toBeGreaterThan(0);
     await shot('pair');
+    await window.getByText('First time with this phone?').click();
+    await expect(window.getByRole('button', { name: 'Show rootCA.pem' })).toBeVisible();
+    await window.locator('#trust').scrollIntoViewIfNeeded();
+    await shot('trust');
+    await window.getByText('First time with this phone?').click();
     await window.emulateMedia({ colorScheme: 'light' });
     await shot('pair-light');
     await window.emulateMedia({ colorScheme: 'dark' });

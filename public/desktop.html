@@ -89,20 +89,19 @@
 
         <details id="trust">
           <summary>First time with this phone?</summary>
-          <ol class="steps">
+          <ul class="steps">
             <li>
-              <span>Send the phone <strong>rootCA.pem</strong>, for example by email. Never send rootCA-key.pem.</span>
+              <strong>Android:</strong> on your home network, tap Advanced, then Proceed when Chrome warns about the
+              connection. To avoid the warning, install rootCA.pem as a CA certificate in the phone's Settings.
+            </li>
+            <li>
+              <strong>iPhone:</strong> send it <strong>rootCA.pem</strong>, for example by email, and open it. In Settings,
+              go to General, VPN &amp; Device Management and install it. Then go to General, About, Certificate Trust
+              Settings and turn on mkcert.
               <span class="line"><button type="button" class="small" data-show-ca>Show rootCA.pem</button></span>
             </li>
-            <li>
-              <strong>iPhone:</strong> open it. In Settings, go to General, VPN &amp; Device Management and install it.
-              Then go to General, About, Certificate Trust Settings and turn on mkcert.
-            </li>
-            <li>
-              <strong>Android:</strong> save it. In Settings, search for “CA certificate”, choose Install anyway and pick
-              the file. If you can't pick it, rename it to rootCA.crt first.
-            </li>
-          </ol>
+            <li>Never send anyone rootCA-key.pem.</li>
+          </ul>
         </details>
       </section>
     </main>
