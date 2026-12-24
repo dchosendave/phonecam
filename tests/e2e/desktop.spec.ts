@@ -35,7 +35,7 @@ test('the desktop app runs the server and follows the phone', async ({ serverDir
   await launch(serverDir, info.parallelIndex, async (_app, window, port, data) => {
     const title = window.locator('#title');
     const shot = (name: string) => window.screenshot({ path: info.outputPath(`desktop-${name}.png`) });
-    await expect(title).toHaveText('Scan with your iPhone');
+    await expect(title).toHaveText('Scan with your phone');
     await expect(window.locator('#setup')).toBeHidden();
     expect(
       await window.locator('#qr').evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth)),

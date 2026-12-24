@@ -11,6 +11,7 @@ import {
   pcCount,
   startCamera,
   test,
+  instrument,
 } from './fixtures.ts';
 
 type Instrumented = { pcs: RTCPeerConnection[]; tracks: MediaStreamTrack[]; denyCamera: boolean };
@@ -244,6 +245,45 @@ test('front camera and mirroring reach OBS without reconnecting', async ({ page,
   await expect(page.getByRole('button', { name: 'Flip to front camera' })).toBeEnabled();
   await expectVideo(view);
   expect(await pcCount(page)).toBe(2); // one per viewer page load, none for the switches
+});
+
+test.describe('on Android', () => {
+  test.use({
+    userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36',
+  });
+
+  test('one camera closes before the next opens, and OBS keeps its connection', async ({ page, context, server }) => {
+    await instrument(page);
+    // Like many Android phones: a second camera can't open while the first is in use.
+    await page.addInitScript(() => {
+      const media = navigator.mediaDevices;
+      const open = media.getUserMedia.bind(media);
+      media.getUserMedia = async (constraints) => {
+        const { tracks } = window as unknown as { tracks: MediaStreamTrack[] };
+        if (tracks.some((t) => t.readyState === 'live')) throw new DOMException('in use', 'NotReadableError');
+        return open(constraints);
+      };
+    });
+    await page.goto(`${server.http}/camera#${TOKEN}`);
+    await expect(page.locator('#tip')).toContainText('browser menu');
+    await page.getByRole('button', { name: 'Start' }).click();
+    const view = await context.newPage();
+    await openViewer(view, server);
+    await expectVideo(view);
+    await page.getByRole('button', { name: 'Flip to front camera' }).click();
+    await expect(page.getByRole('button', { name: 'Flip to back camera' })).toBeEnabled();
+    await expect(page.locator('#notice')).toBeEmpty();
+    await expectVideo(view);
+    expect(await pcCount(page)).toBe(1);
+  });
+
+  test('a refused camera is explained in Android terms', async ({ page, server }) => {
+    await instrument(page);
+    await page.goto(`${server.http}/camera#${TOKEN}`);
+    await page.evaluate(() => ((window as unknown as Instrumented).denyCamera = true));
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.locator('#message')).toContainText('open Permissions');
+  });
 });
 
 test.describe('camera page', () => {

@@ -25,7 +25,7 @@ if (process.env.OBS_PASSWORD) {
 }
 
 if (app.cameraUrl) {
-  console.log('Phone: scan this with the iPhone camera and open it in Safari\n');
+  console.log("Phone: scan this with the phone's camera and open it in Safari (iPhone) or Chrome (Android)\n");
   console.log(await QRCode.toString(app.cameraUrl, { type: 'terminal', small: true }));
   console.log(`  ${app.cameraUrl}\n`);
 }

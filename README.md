@@ -1,6 +1,6 @@
 # PhoneCam
 
-Use your iPhone as a webcam in OBS on a Windows PC. It's free, needs no app from the App Store, and the video never leaves your own network.
+Use your phone as a webcam in OBS on a Windows PC. It's free, needs no app from an app store, and the video never leaves your own network.
 
 ![PhoneCam on the PC while the phone is live in OBS](docs/desktop.png)
 
@@ -8,11 +8,11 @@ Use your iPhone as a webcam in OBS on a Windows PC. It's free, needs no app from
 - Turn the phone and the picture in OBS follows
 - Reconnects by itself after the phone locks, the Wi-Fi drops or the PC app restarts
 
-Tested on an iPhone 13 with OBS 32 on Windows 11. **Android isn't supported yet.**
+Tested on an iPhone 13 with OBS 32 on Windows 11. **Android is experimental:** it has only been tested with a simulated camera, not on a real phone yet.
 
 ## Set it up
 
-You do this once and it takes a few steps, because an iPhone shares its camera only over a connection it trusts. You need a Windows 11 PC with [OBS Studio](https://obsproject.com), and the iPhone on the same Wi-Fi or router as the PC.
+You do this once and it takes a few steps, because phones share their camera only over a connection they trust. You need a Windows 11 PC with [OBS Studio](https://obsproject.com), and the phone on the same Wi-Fi or router as the PC.
 
 ### 1. Install PhoneCam on the PC
 
@@ -32,12 +32,22 @@ PhoneCam shows these two steps when you open it:
 
 2. Go back to PhoneCam and click **Create certificate**. Choose **Yes** when Windows asks.
 
-### 3. Trust it on the iPhone
+### 3. Trust it on the phone
 
-1. In PhoneCam, open **First time with this iPhone?** and click **Show rootCA.pem**.
-2. Send that file to the iPhone, for example by emailing it to yourself.
-3. On the iPhone, open the file. Then go to **Settings > General > VPN & Device Management**, tap the mkcert profile and tap **Install**.
-4. Go to **Settings > General > About > Certificate Trust Settings** and turn on mkcert.
+In PhoneCam, open **First time with this phone?** and click **Show rootCA.pem**. Send that file to the phone, for example by emailing it to yourself.
+
+**iPhone**
+
+1. Open the file. Then go to **Settings > General > VPN & Device Management**, tap the mkcert profile and tap **Install**.
+2. Go to **Settings > General > About > Certificate Trust Settings** and turn on mkcert.
+
+**Android** (the names differ between brands)
+
+1. Save the file to the phone.
+2. Open **Settings** and search for **CA certificate**. On a Pixel it's under **Security & privacy > More security & privacy > Encryption & credentials > Install a certificate**.
+3. Choose **CA certificate > Install anyway** and pick the file. If you can't pick it, rename it to `rootCA.crt` and try again.
+
+Android may ask you to set a screen lock, and may warn that your network can be monitored. The warning appears for every certificate installed this way. You can remove it later under **User credentials** or **Trusted credentials > User**.
 
 > **Never send anyone `rootCA-key.pem`**, the file next to it. Whoever has it can impersonate websites to your devices. For the same reason, don't install a `rootCA.pem` that someone else gives you. Everyone creates their own.
 
@@ -49,13 +59,15 @@ PhoneCam shows these two steps when you open it:
 
 ### 5. Go live
 
-Scan the QR code with the iPhone camera, open the link in Safari, tap **Start** and allow the camera. Keep the QR code private: it lets a phone connect as your camera.
+Scan the QR code with the phone's camera, open the link in Safari on iPhone or Chrome on Android, tap **Start** and allow the camera. Keep the QR code private: it lets a phone connect as your camera.
 
 ## Every day
 
 Open PhoneCam and OBS on the PC, then open the link on the phone and tap **Start**. Closing PhoneCam's window keeps it running in the tray, next to the clock.
 
-**Skip the QR code:** with the link open in Safari, choose **Share > Add to Home Screen**, and leave **Open as Web App** on if it's offered. PhoneCam then opens from its own icon, full screen. If it says it isn't paired, open the QR link in Safari, copy its address and paste it into the app once.
+**Skip the QR code on Android:** open Chrome's menu and choose **Add to Home screen**.
+
+**Skip the QR code on iPhone:** with the link open in Safari, choose **Share > Add to Home Screen**, and leave **Open as Web App** on if it's offered. PhoneCam then opens from its own icon, full screen. If it says it isn't paired, open the QR link in Safari, copy its address and paste it into the app once.
 
 **On the phone:** pick the quality and lens, **Flip** to the other side, or **Mirror** the picture on the phone and in OBS. If the camera can't restart by itself, tap **Resume**.
 
@@ -81,7 +93,7 @@ Add these to the end of the address. Join several with `&`.
 
 ## Troubleshooting
 
-**Safari says the connection is not private.** The certificate isn't trusted. Repeat [step 3](#3-trust-it-on-the-iphone). Installing the profile alone is not enough: the switch in Certificate Trust Settings must be on too.
+**Safari says the connection is not private.** The certificate isn't trusted. Repeat [step 3](#3-trust-it-on-the-phone). Installing the profile alone is not enough: the switch in Certificate Trust Settings must be on too.
 
 **The page doesn't load at all.**
 - Check that the phone is on the same Wi-Fi as the PC, not on mobile data or a guest network. Turn off any VPN on either device.
@@ -102,7 +114,9 @@ Add these to the end of the address. Join several with `&`.
 
 **A new feature works on the phone but not in OBS.** OBS may still show the page from before an update. Select the source and click **Refresh**. From 1.1.1 on, this happens by itself.
 
-**The picture stays sideways when the phone turns.** Turn off the iPhone's rotation lock.
+**Chrome on Android says the connection is not private.** The certificate has to be installed as a **CA certificate**, not as a VPN, app or Wi-Fi certificate.
+
+**The picture stays sideways when the phone turns.** Turn off the phone's rotation lock.
 
 **OBS doesn't resize the source.** The desktop app says why under **Settings**. The source must use the viewer URL exactly as shown on the main screen, and OBS must be open with its WebSocket server on.
 

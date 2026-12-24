@@ -15,6 +15,9 @@ export const QUALITIES: Record<QualityId, Quality> = {
   '1080p60': { width: 1920, height: 1080, frameRate: 60, maxBitrate: 12_000_000 },
 };
 
+/** Android phones run Chrome or a relative of it. Every browser on an iPhone is Safari inside. */
+export const isAndroid = /\bAndroid\b/.test(globalThis.navigator?.userAgent ?? '');
+
 /** Which camera to open: an exact lens, or whichever one the phone prefers on that side. */
 export interface CameraChoice {
   facing: Facing;
@@ -56,7 +59,15 @@ export async function listLenses(facing: Facing): Promise<Lens[]> {
     return facing?.length ? facing.includes('user') : /\bfront\b/i.test(d.label);
   };
   const side = cameras.filter((d) => isFront(d) === (facing === 'front'));
-  return (side.length ? side : cameras).map((d, i) => ({ deviceId: d.deviceId, label: d.label || `Camera ${i + 1}` }));
+  return (side.length ? side : cameras).map((d, i) => ({ deviceId: d.deviceId, label: lensName(d.label, facing, i, side.length) }));
+}
+
+/** Android names its cameras like "camera2 0, facing back". */
+export function lensName(label: string, facing: Facing, index: number, count: number): string {
+  if (!label) return `Camera ${index + 1}`;
+  if (!/^camera2? \d+, facing /.test(label)) return label;
+  const name = facing === 'front' ? 'Front camera' : 'Back camera';
+  return count > 1 ? `${name} ${index + 1}` : name;
 }
 
 export function describeVideo(width: number, height: number, frameRate: number | undefined): string {
@@ -65,10 +76,13 @@ export function describeVideo(width: number, height: number, frameRate: number |
   return `${name} ${width}×${height}${frameRate ? ` at ${Math.round(frameRate)} fps` : ''}`;
 }
 
-export function describeCameraError(err: unknown, installed = false): string {
+export function describeCameraError(err: unknown, installed = false, android = isAndroid): string {
   switch ((err as { name?: string } | null)?.name) {
     case 'NotAllowedError':
       if (installed) return 'PhoneCam is not allowed to use the camera. Close the app, open it again, then choose Allow.';
+      if (android) {
+        return 'The browser is not allowed to use the camera. Tap the icon to the left of the address, open Permissions, allow Camera, then try again.';
+      }
       return 'Safari is not allowed to use the camera. Tap the page menu in the address bar, open Website Settings, set Camera to Allow, then try again.';
     case 'NotFoundError':
     case 'OverconstrainedError':

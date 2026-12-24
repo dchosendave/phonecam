@@ -4,6 +4,7 @@ import {
   QUALITIES,
   describeCameraError,
   describeVideo,
+  isAndroid,
   listLenses,
   openCamera,
   videoConstraints,
@@ -36,6 +37,8 @@ const pairLink = $<HTMLInputElement>('pair-link');
 /** Only Safari has `standalone`: true when opened from the Home Screen, false in a tab. */
 const standalone = (navigator as { standalone?: boolean }).standalone;
 const installed = standalone === true;
+const browser = isAndroid ? 'Chrome' : 'Safari';
+if (isAndroid) tip.textContent = 'For quicker access, open the browser menu and choose Add to Home screen.';
 
 const MUTE_GRACE_MS = 1500;
 
@@ -149,6 +152,8 @@ function withCamera<T>(job: () => Promise<T>): Promise<T> {
 }
 
 async function open(wanted: CameraChoice): Promise<void> {
+  // Many Android phones can't open a second camera while the first is in use.
+  if (isAndroid) useTrack(null);
   const next = await openCamera(quality, wanted);
   if (!running) return next.stop();
   useTrack(next);
@@ -191,9 +196,9 @@ async function refreshLenses(): Promise<void> {
 
 function startProblem(): string | null {
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    return 'Safari only shares the camera over trusted HTTPS. Open the https:// link from the QR code, and check that the certificate is trusted on this iPhone.';
+    return `${browser} only shares the camera over trusted HTTPS. Open the https:// link from the QR code, and check that the certificate is trusted on this phone.`;
   }
-  if (!('RTCPeerConnection' in window)) return 'This browser cannot send live video. Open this page in Safari.';
+  if (!('RTCPeerConnection' in window)) return `This browser cannot send live video. Open this page in ${browser}.`;
   if (!pairingToken()) {
     return installed
       ? 'This app is not paired yet. Open the QR link in Safari, copy its address, then paste it here.'
@@ -328,7 +333,7 @@ function render(): void {
   action.hidden = text.action === null && !action.disabled;
   if (text.action && !action.disabled) action.textContent = text.action;
   controls.hidden = !running || state === 'resume';
-  tip.hidden = state !== 'idle' || standalone !== false;
+  tip.hidden = state !== 'idle' || (standalone !== false && !isAndroid);
   pairForm.hidden = state !== 'error' || !!pairingToken();
   for (const b of qualityButtons) b.setAttribute('aria-pressed', String(b.dataset.quality === quality));
   flipButton.setAttribute('aria-label', `Flip to ${choice.facing === 'front' ? 'back' : 'front'} camera`);

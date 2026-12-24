@@ -34,7 +34,7 @@
         <span class="corner top-right" id="frame-size"></span>
         <figure id="pairing">
           <img id="qr" alt="QR code that opens the camera page on your phone" />
-          <figcaption>Scan with the iPhone camera</figcaption>
+          <figcaption>Scan with the phone's camera</figcaption>
         </figure>
         <div id="frame"><span id="frame-text"></span></div>
         <p id="no-signal">No signal</p>
@@ -88,14 +88,20 @@
         </div>
 
         <details id="trust">
-          <summary>First time with this iPhone?</summary>
+          <summary>First time with this phone?</summary>
           <ol class="steps">
             <li>
               <span>Send the phone <strong>rootCA.pem</strong>, for example by email. Never send rootCA-key.pem.</span>
               <span class="line"><button type="button" class="small" data-show-ca>Show rootCA.pem</button></span>
             </li>
-            <li>Open it on the phone. In Settings, go to General, VPN &amp; Device Management and install it.</li>
-            <li>In Settings, go to General, About, Certificate Trust Settings and turn on mkcert.</li>
+            <li>
+              <strong>iPhone:</strong> open it. In Settings, go to General, VPN &amp; Device Management and install it.
+              Then go to General, About, Certificate Trust Settings and turn on mkcert.
+            </li>
+            <li>
+              <strong>Android:</strong> save it. In Settings, search for “CA certificate”, choose Install anyway and pick
+              the file. If you can't pick it, rename it to rootCA.crt first.
+            </li>
           </ol>
         </details>
       </section>
@@ -143,12 +149,12 @@
         </form>
       </div>
 
-      <h2 class="group-title">iPhone</h2>
+      <h2 class="group-title">Phone</h2>
       <div class="group">
         <div class="item">
           <span>
             Certificate
-            <small>The file a new iPhone has to trust. Never share rootCA-key.pem next to it.</small>
+            <small>The file a new phone has to trust. Never share rootCA-key.pem next to it.</small>
           </span>
           <button id="settings-ca" type="button" class="small" data-show-ca>Show rootCA.pem</button>
         </div>

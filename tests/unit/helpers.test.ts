@@ -3,7 +3,7 @@ import os, { type NetworkInterfaceInfo } from 'node:os';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { cameraState, type CameraFacts } from '../../src/client/camera-state.ts';
-import { describeCameraError, describeVideo } from '../../src/client/capture.ts';
+import { describeCameraError, describeVideo, lensName } from '../../src/client/capture.ts';
 import { RemoteCandidates, preferH264 } from '../../src/client/rtc.ts';
 import { formatStats, readStats } from '../../src/client/stats.ts';
 import { loadConfig, loadToken } from '../../src/server/config.ts';
@@ -87,6 +87,7 @@ it('describes settings and errors in plain words', () => {
   expect(describeVideo(1080, 1920, undefined)).toBe('Portrait 1080×1920');
   expect(describeVideo(0, 0, 30)).toBe('');
   expect(describeCameraError(new DOMException('', 'NotAllowedError'))).toContain('Website Settings');
+  expect(describeCameraError(new DOMException('', 'NotAllowedError'), false, true)).toContain('Permissions');
   expect(describeCameraError(new Error('odd'))).toContain('odd');
 });
 
@@ -102,4 +103,11 @@ it('reads and formats viewer statistics', () => {
     ['1920×1080  30 fps', '8.0 Mbps  H264', 'loss 10.0%  (10 total)', 'round trip 4 ms'].join('\n'),
   );
   expect(readStats([])).toBeNull();
+});
+
+it('gives Android cameras readable names and keeps the iPhone ones', () => {
+  expect(lensName('camera2 0, facing back', 'back', 0, 2)).toBe('Back camera 1');
+  expect(lensName('camera2 1, facing front', 'front', 0, 1)).toBe('Front camera');
+  expect(lensName('Back Ultra Wide Camera', 'back', 1, 3)).toBe('Back Ultra Wide Camera');
+  expect(lensName('', 'back', 1, 2)).toBe('Camera 2');
 });

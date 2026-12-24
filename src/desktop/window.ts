@@ -22,7 +22,7 @@ const TITLE: Record<HomeView, string> = {
   busy: 'Starting',
   stopped: 'PhoneCam is off',
   setup: 'Set up the secure connection',
-  pair: 'Scan with your iPhone',
+  pair: 'Scan with your phone',
   'no-obs': 'Phone connected',
   live: 'Live in OBS',
 };
@@ -44,9 +44,9 @@ function detail(s: DesktopState, view: HomeView): string {
     case 'stopped':
       return 'Start it to connect your phone.';
     case 'setup':
-      return `${s.setup.problem} Safari shares the camera only over a connection the iPhone trusts.`;
+      return `${s.setup.problem} Phones share the camera only over a connection they trust.`;
     case 'pair':
-      return 'Open the link in Safari, then tap Start. Keep the code private.';
+      return 'Open the link in Safari on iPhone or Chrome on Android, then tap Start. Keep the code private.';
     case 'no-obs':
       return 'Waiting for OBS. Open it, or add the browser source below.';
     case 'live':
